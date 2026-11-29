@@ -72,6 +72,19 @@ function findNumber(node, name) {
   return null;
 }
 
+// 일시적인 네트워크 오류는 3번까지 다시 시도한다.
+async function get(url) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url);
+      return {status: response.status, text: await response.text()};
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    }
+  }
+}
+
 // 문서에 기능 이름(오퍼레이션)이 없어 후보를 차례로 시도하고, 맞는 것을 기억한다.
 const OPERATIONS = ['/selectAdmmSexdAgePpltn', '', '/getAdmmSexdAgePpltn', '/selectAdmmSexdAgePpltnList'];
 let operation = null;
@@ -82,7 +95,7 @@ async function call(admmCd, month, pageNo, lv = '3') {
   });
   if (operation == null) {
     for (const op of OPERATIONS) {
-      const test = await (await fetch(`${ENDPOINT}${op}?${params}`)).text();
+      const test = (await get(`${ENDPOINT}${op}?${params}`)).text;
       if (!test.includes('NO_OPENAPI_SERVICE_ERROR')) {
         operation = op;
         note(`맞는 주소: ${ENDPOINT}${op}`);
@@ -92,8 +105,8 @@ async function call(admmCd, month, pageNo, lv = '3') {
     }
     if (operation == null) throw new Error('맞는 API 주소를 찾지 못했습니다.');
   }
-  const response = await fetch(`${ENDPOINT}${operation}?${params}`);
-  const text = await response.text();
+  const response = await get(`${ENDPOINT}${operation}?${params}`);
+  const text = response.text;
   let json;
   try {
     json = JSON.parse(text);
@@ -135,8 +148,17 @@ const toNumber = (v) => Number(String(v).replace(/,/g, ''));
 let month = null;
 let byCode = null;
 let fields = null;
+const currentYm = (() => {
+  const m = currentMonth.match(/(\d{4})년 (\d{1,2})월/);
+  return m ? m[1] + m[2].padStart(2, '0') : '000000';
+})();
 for (const back of [1, 2]) {
   const candidate = ym(monthsBack(back));
+  // 지금 지도 자료보다 오래된 달로는 절대 되돌리지 않는다.
+  if (candidate < currentYm) {
+    note(`${label(candidate)}은 지금 자료(${currentMonth})보다 오래되어 건너뜁니다.`);
+    break;
+  }
   try {
     let items = await fetchAll(SIDO_CODE, candidate);
     const sggCodes = [...new Set(rows.map((r) => r.code.slice(0, 5) + '00000'))];
@@ -168,10 +190,12 @@ for (const back of [1, 2]) {
     break;
   } catch (error) {
     note(`${label(candidate)} 호출 오류: ${error.message}`);
+    // 가장 최근 달에서 오류가 나면 더 오래된 달로 넘어가지 않고 멈춘다.
+    break;
   }
 }
 
-if (!month) finish('실패', ['- 원인: API에서 자료를 받지 못했습니다.']);
+if (!month) finish(lines.some((l) => l.includes('호출 오류')) ? '실패' : '변경 없음', ['- 새 달 자료를 받지 못해 지금 자료를 그대로 둡니다.']);
 if (!fields.code || !fields.total) finish('실패', ['- 원인: 응답에서 행정기관코드나 총인구수 항목을 찾지 못했습니다.']);
 note(`받은 자료: ${label(month)}, ${byCode.size}건`);
 
