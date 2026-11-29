@@ -9,6 +9,9 @@ const SIDO_CODE = '4300000000'; // 충청북도
 const DATA = 'dist/population-density.js';
 const STATS = 'dist/statistics.js';
 const INDEX = 'dist/index.html';
+const REGION_STATS = 'dist/region-stats.js';
+// 지역 비교(수도권 ↔ 충북)에 쓰는 시·도
+const CAPITAL = [['서울', '1100000000'], ['인천', '2800000000'], ['경기', '4100000000']];
 const REPORT = 'scripts/population-update-log.md';
 
 const key = process.env.DATA_GO_KR_KEY;
@@ -216,8 +219,69 @@ if (jumps.length) finish('실패', ['- 원인: 한 달 사이 30% 넘게 바뀐 
 
 const totalBefore = rows.reduce((s, r) => s + r.people, 0);
 const totalAfter = updated.reduce((s, r) => s + r.people, 0);
+
+// ── 지역 비교 자료 (전체, 0~9세, 60세 이상) ──
+// API는 나이를 10살 단위로만 주므로 0~9세와 60세 이상을 쓴다.
+function bands(items) {
+  const out = {total: 0, age0to9: 0, age60plus: 0};
+  for (const i of items) {
+    out.total += toNumber(i[fields.total]);
+    for (const sex of ['male', 'feml']) {
+      out.age0to9 += toNumber(i[`${sex}0AgeNmprCnt`] ?? 0);
+      for (const age of [60, 70, 80, 90, 100]) out.age60plus += toNumber(i[`${sex}${age}AgeNmprCnt`] ?? 0);
+    }
+  }
+  return out;
+}
+const oldRegionSrc = fs.existsSync(REGION_STATS) ? fs.readFileSync(REGION_STATS, 'utf8') : '';
+const oldRegion = (() => {
+  try {
+    return JSON.parse(oldRegionSrc.match(/const regionCompare=(\{.*\});/s)[1]);
+  } catch {
+    return null;
+  }
+})();
+const regionCompare = {month: label(month), chungbuk: {}, capital: {}};
+for (const region of [...new Set(rows.map((r) => r.region))]) {
+  regionCompare.chungbuk[region] = bands(rows.filter((r) => r.region === region).map((r) => byCode.get(r.code)));
+}
+for (const [name, code] of CAPITAL) {
+  let found = null;
+  for (const lv of ['5', '1', '2']) {
+    try {
+      const items = await fetchAll(code, month, lv, true);
+      const own = items.filter((i) => String(i[fields.code]) === code);
+      const pick = own.length ? own : lv === '2' ? items : [];
+      const value = pick.length ? bands(pick) : null;
+      if (value && value.total > 1000000) {
+        found = value;
+        note(`${name}: lv ${lv}로 받음 (${value.total.toLocaleString('ko-KR')}명)`);
+        break;
+      }
+    } catch (error) {
+      note(`${name} lv ${lv} 오류: ${error.message}`);
+    }
+  }
+  if (!found && oldRegion?.capital?.[name]) {
+    note(`${name}: 받지 못해 예전 자료(${oldRegion.month})를 그대로 씁니다.`);
+    found = oldRegion.capital[name];
+  }
+  if (found) regionCompare.capital[name] = found;
+}
+const capitalOk = CAPITAL.every(([name]) => regionCompare.capital[name]);
+if (!capitalOk) {
+  note('수도권 인구를 받지 못했습니다. 지역 비교의 수도권 탭은 예전 숫자를 씁니다.');
+  delete regionCompare.capital;
+}
+const regionSrc = `// 지역 비교용 인구·연령(0~9세, 60세 이상): 행정안전부 행정동별 주민등록 인구 API(${label(month)}), 매달 자동 갱신\nconst regionCompare=${JSON.stringify(regionCompare)};\n`;
+const regionChanged = regionSrc !== oldRegionSrc;
+if (regionChanged) fs.writeFileSync(REGION_STATS, regionSrc);
+
 if (label(month) === currentMonth && totalBefore === totalAfter) {
-  finish('변경 없음', [`- 이미 ${currentMonth} 자료입니다.`]);
+  if (!regionChanged) finish('변경 없음', [`- 이미 ${currentMonth} 자료입니다.`]);
+  const version = stamp.replace(/-/g, '').replace(' ', '-').replace(':', '');
+  fs.writeFileSync(INDEX, fs.readFileSync(INDEX, 'utf8').replace(/\?v=\d{8}-\d{4}/g, `?v=${version}`));
+  finish('갱신', [`- 인구밀도는 이미 ${currentMonth} 자료라 그대로 두고, 지역 비교 자료(region-stats.js)만 새로 썼습니다.`]);
 }
 
 // ── 파일 쓰기 ──
@@ -252,6 +316,7 @@ fs.writeFileSync(INDEX, fs.readFileSync(INDEX, 'utf8').replace(/\?v=\d{8}-\d{4}/
 
 finish('갱신', [
   `- 자료: ${currentMonth} → ${label(month)}`,
+  `- 지역 비교 자료(region-stats.js): ${regionChanged ? '갱신' : '그대로'}`,
   `- 충북 읍·면·동 인구 합계: ${totalBefore.toLocaleString('ko-KR')} → ${totalAfter.toLocaleString('ko-KR')}명`,
   ...(countyLines.length ? ['- 시·군 인구:', ...countyLines] : []),
 ]);
