@@ -738,7 +738,62 @@ function showNumbers(id, entries){
 }
 $('home-button').onclick=$('main-home').onclick=()=>choose('');
 // Region comparison: 청주 ↔ 그 밖의 충북, 수도권 ↔ 충북.
-$('compare-open').onclick=()=>{$('compare-dialog').showModal();$('compare-dialog').scrollTop=0};
+// 지역 비교: region-stats.js(매달 자동 갱신)가 있으면 숫자·막대·설명을 그 자료로 채운다.
+// 연령은 API가 10살 단위로 주므로 0~9세, 60세 이상을 쓴다. 자료가 없으면 index.html에 적힌 값을 그대로 둔다.
+const CAPITAL_AREA=11870; // 서울·인천·경기 면적(㎢, 행정구역 경계로 계산한 값)
+function renderCompare(){
+  if(typeof regionCompare!=='object' || !regionCompare.chungbuk?.['청주시'])return;
+  const man=n=>{const m=Math.floor(n/10000),r=n%10000;return (m?`${m.toLocaleString('ko-KR')}만`:'')+(m&&r?' ':'')+(r||!m?r.toLocaleString('ko-KR'):'')+'명'};
+  const one=n=>(Math.round(n*10)/10).toFixed(1);
+  const sum=list=>list.reduce((t,x)=>({total:t.total+x.total,age0to9:t.age0to9+x.age0to9,age60plus:t.age60plus+x.age60plus}),{total:0,age0to9:0,age60plus:0});
+  const areaOf=name=>pathArea(regions.find(r=>r.name===name).path);
+  const cb=regionCompare.chungbuk, names=Object.keys(cb), others=names.filter(n=>n!=='청주시');
+  const chungbuk=sum(names.map(n=>cb[n])), chungbukArea=names.reduce((t,n)=>t+areaOf(n),0);
+  const fill=(panel,labels,[a,b],[areaA,areaB],notes,sourceExtra='')=>{
+    const root=document.querySelector(`[data-compare-panel="${panel}"]`);
+    const values={
+      pop:[a.total,b.total],
+      density:[a.total/areaA,b.total/areaB],
+      old:[a.age60plus/a.total*100,b.age60plus/b.total*100],
+      young:[a.age0to9/a.total*100,b.age0to9/b.total*100],
+    };
+    const text={pop:man,density:v=>`${Math.round(v).toLocaleString('ko-KR')}명`,old:v=>`${one(v)}%`,young:v=>`${one(v)}%`};
+    const titles={old:'60세 이상 인구 비율',young:'어린이 인구 비율 <small>0~9세</small>'};
+    for(const item of root.querySelectorAll('[data-stat]')){
+      const key=item.dataset.stat, pair=values[key], max=Math.max(...pair);
+      if(titles[key])item.querySelector('h3').innerHTML=titles[key];
+      item.querySelectorAll('.bar-row').forEach((row,i)=>{
+        row.querySelector('span').textContent=labels[i];
+        row.querySelector('i').style.setProperty('--w',`${Math.max(1,pair[i]/max*100).toFixed(1)}%`);
+        row.querySelector('b').textContent=text[key](pair[i]);
+      });
+      let note=item.querySelector('.compare-note');
+      if(notes[key]){
+        if(!note){note=document.createElement('p');note.className='compare-note';item.querySelector('.bar-row:last-of-type').after(note)}
+        note.textContent=notes[key](pair);
+      }
+    }
+    root.querySelector('[data-stat-source]').textContent=`자료 행정안전부 주민등록 인구통계(${regionCompare.month} 말, 매달 자동 갱신) · 면적은 행정구역 경계(V-World)로 계산${sourceExtra}`;
+  };
+  const cheongju=cb['청주시'], rest=sum(others.map(n=>cb[n]));
+  const cheongjuArea=areaOf('청주시'), restArea=chungbukArea-cheongjuArea;
+  fill('cheongju',['청주','그 밖의 충북'],[cheongju,rest],[cheongjuArea,restArea],{
+    pop:([a])=>`충북 사람 100명 중 ${Math.round(a/chungbuk.total*100)}명이 청주에 삽니다.`,
+    density:([a,b])=>`그 밖의 충북은 청주보다 땅이 약 ${Math.round(restArea/cheongjuArea)}배 넓지만, 사는 사람은 ${rest.total<cheongju.total?'더 적습니다':'더 많습니다'}.`,
+    old:([,b])=>`그 밖의 충북은 열 명 중 ${Math.round(b/10)}명이 60세 이상입니다.`,
+  });
+  const cap=regionCompare.capital;
+  if(cap?.['서울']&&cap['인천']&&cap['경기']){
+    const capital=sum([cap['서울'],cap['인천'],cap['경기']]);
+    fill('capital',['수도권','충북'],[capital,chungbuk],[CAPITAL_AREA,chungbukArea],{
+      pop:([a,b])=>`수도권에는 충북보다 약 ${Math.round(a/b)}배 많은 사람이 삽니다.`,
+      density:([a,b])=>`수도권의 땅은 충북의 약 ${(CAPITAL_AREA/chungbukArea).toFixed(1)}배인데, 사는 사람은 약 ${Math.round(capital.total/chungbuk.total)}배입니다.`,
+      old:([a,b])=>`충북은 수도권보다 60세 이상 인구의 비율이 ${b>a?'높습니다':'낮습니다'}.`,
+      young:([a,b])=>Math.abs(a-b)<0.5?'어린이 비율은 거의 같습니다.':`어린이 비율은 ${a>b?'수도권':'충북'}이 조금 더 높습니다.`,
+    },' · 수도권 = 서울·인천·경기');
+  }
+}
+$('compare-open').onclick=()=>{renderCompare();$('compare-dialog').showModal();$('compare-dialog').scrollTop=0};
 for(const tab of document.querySelectorAll('[data-compare]')){
   tab.onclick=()=>{
     for(const other of document.querySelectorAll('[data-compare]')) other.setAttribute('aria-pressed',String(other===tab));
