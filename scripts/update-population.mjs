@@ -125,8 +125,9 @@ function pickFields(item) {
   const num = (k) => Number.isFinite(Number(String(item[k]).replace(/,/g, '')));
   const code = keys.find((k) => /^\d{10}$/.test(String(item[k])) && /adm|cd/i.test(k)) || keys.find((k) => /^\d{10}$/.test(String(item[k])));
   const total = keys.find((k) => /tot/i.test(k) && num(k));
-  const male = keys.find((k) => /^male/i.test(k) && num(k));
-  const female = keys.find((k) => /^fem/i.test(k) && num(k));
+  // 연령별 항목(male50AgeNmprCnt 등)이 아니라 전체 남녀 인구(maleNmprCnt, femlNmprCnt)를 고른다.
+  const male = keys.find((k) => /^male/i.test(k) && !/\d/.test(k) && num(k));
+  const female = keys.find((k) => /^fem/i.test(k) && !/\d/.test(k) && num(k));
   return {code, total, male, female};
 }
 const toNumber = (v) => Number(String(v).replace(/,/g, ''));

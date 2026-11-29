@@ -31,6 +31,7 @@
 | `relief.webp`, `contours.webp` | 충북 지형 이미지 |
 | `nation.svg` | 전국 지도 원본. `nation-terrain.webp`(지형)은 여기서 그린 이미지. `nation-flat.webp`(평면)는 지금은 쓰지 않음 |
 | `lesson-map.svg` | 토론 수업용 지도 |
+| `population-density.js` | 충북 153개 읍·면·동 경계·행정기관 코드·인구와 기준 달(`dongPopulationMonth`). 매달 자동 갱신 |
 
 ## 꼭 지킬 규칙
 
@@ -74,6 +75,17 @@ cd dist && python3 -m http.server 8765
 - 지역 비교: 청주 vs 그 외 충북, 수도권 vs 충북
 - 전국 지도(지금은 숨김: `map.js`의 `nationalEnabled=false`, `index.html`의 `view-switch`에 `hidden`. 코드는 남겨 둠): 서울·경기/세종 부처 카드, 교육부 상세 조직도, 국회·행정부 설명, 토론하기(행정부처·국회 세종 이전), 지도만 확대(카드는 원래 크기)
 - 필기 메모장: 오른쪽 위 버튼, 펜 3색·지우개·되돌리기, 브라우저(localStorage)에 저장(기기마다 따로)
+
+## 인구 자동 갱신 (GitHub Actions)
+
+- `.github/workflows/update-population.yml`이 매달 5일 10시(한국 시각)에 `scripts/update-population.mjs`를 실행합니다.
+  Actions 탭의 'Run workflow'로 바로 실행할 수도 있습니다.
+- 행정안전부 행정동별 주민등록 인구 API(`https://apis.data.go.kr/1741000/admmSexdAgePpltn/selectAdmmSexdAgePpltn`)를
+  시·군·구 코드별(`lv=3`)로 불러 `population-density.js`, `statistics.js`(시·군 남녀 인구), `index.html` 캐시 버전을 고칩니다.
+  충북 전체 코드로는 읍·면·동 자료가 오지 않습니다.
+- 인증키는 저장소 비밀값 `DATA_GO_KR_KEY`. 코드나 대화에 적지 않습니다.
+- 행정동이 빠지거나 한 달 사이 30% 넘게 바뀌면 데이터는 그대로 두고 실패로 기록합니다(행정동 개편이면 경계 자료도 고쳐야 함).
+- 실행 결과는 `scripts/population-update-log.md`에 남습니다.
 
 ## 남은 아이디어
 
