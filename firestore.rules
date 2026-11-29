@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isStudent() {
+      return request.auth != null
+          && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isTeacher() {
+      return request.auth != null
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email_verified == true
+          && request.auth.token.email == 'sjgma678@gmail.com';
+    }
+
+    match /debateRooms/{code} {
+      function roomPath() {
+        return /databases/$(database)/documents/debateRooms/$(code);
+      }
+
+      function canSubmit(uid) {
+        return isStudent() && request.auth.uid == uid && get(roomPath()).data.open == true;
+      }
+
+      function mayCleanUp() {
+        return isTeacher() && get(roomPath()).data.open == false;
+      }
+
+      // 학생은 네 자리 코드로 한 방에 들어간다. 전체 방 목록은 선생님만 본다.
+      allow get: if (isStudent() || isTeacher()) && code.matches('[0-9]{4}');
+      allow list: if isTeacher();
+      allow create: if isTeacher() && code.matches('[0-9]{4}')
+          && request.resource.data.keys().hasOnly(['open', 'instance', 'createdAt'])
+          && request.resource.data.open == true
+          && request.resource.data.instance is string
+          && request.resource.data.instance.matches('[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+          && request.resource.data.createdAt == request.time;
+      allow update: if isTeacher() && resource.data.open == true
+          && request.resource.data.open == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open']);
+      allow delete: if isTeacher() && resource.data.open == false;
+
+      // 표와 이유를 함께 저장해 두 문서의 찬반 입장이 항상 일치하도록 한다.
+      match /votes/{uid} {
+        allow read: if (isStudent() || isTeacher()) && exists(roomPath());
+        allow create, update: if canSubmit(uid)
+            && request.resource.data.keys().hasOnly(['side'])
+            && request.resource.data.side in ['agree', 'disagree']
+            && getAfter(/databases/$(database)/documents/debateRooms/$(code)/reasons/$(uid)).data.side
+                == request.resource.data.side;
+        allow delete: if mayCleanUp();
+      }
+
+      match /reasons/{uid} {
+        function validReason() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['side', 'text', 'visible'])
+              && data.side in ['agree', 'disagree'] && data.visible is bool
+              && data.text is string && data.text.size() >= 1 && data.text.size() <= 100
+              && data.text.matches('[^\\r\\n]*[^\\s\\p{Z}][^\\r\\n]*')
+              && !data.text.matches('(?s).*[\\r\\n\\x{2028}\\x{2029}].*')
+              && getAfter(/databases/$(database)/documents/debateRooms/$(code)/votes/$(uid)).data.side == data.side;
+        }
+
+        // 본인은 숨겨진 이유도 다시 열 수 있다. 학생용 목록은 공개 이유만 조회한다.
+        allow get: if exists(roomPath()) && (isTeacher() ||
+            (isStudent() && (request.auth.uid == uid || resource.data.visible == true)));
+        allow list: if exists(roomPath()) && (isTeacher() || (isStudent() && resource.data.visible == true));
+        allow create: if canSubmit(uid) && request.resource.data.visible == true && validReason();
+        allow update: if (canSubmit(uid) && request.resource.data.visible == resource.data.visible && validReason())
+            || (isTeacher() && exists(roomPath()) && request.resource.data.visible == false
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visible']));
+        allow delete: if mayCleanUp();
+      }
+    }
+  }
+}
