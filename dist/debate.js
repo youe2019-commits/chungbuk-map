@@ -16,16 +16,17 @@ const labels = { agree: "찬성", disagree: "반대" };
 let connection;
 let session;
 
-async function connect() {
+async function connect(name) {
   const base = "https://www.gstatic.com/firebasejs/11.10.0/";
   const [appSdk, authSdk, dbSdk] = await Promise.all([
     import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js")
   ]);
-  const app = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(firebaseConfig);
+  const app = appSdk.getApps().find(app => app.name === (name || "[DEFAULT]")) || appSdk.initializeApp(firebaseConfig, name);
   const auth = authSdk.getAuth(app);
   await auth.authStateReady();
-  if (!auth.currentUser) await authSdk.signInAnonymously(auth);
-  return { auth, db: dbSdk.getFirestore(app), sdk: dbSdk };
+  if (name) await authSdk.setPersistence(auth, authSdk.browserSessionPersistence);
+  else if (!auth.currentUser) await authSdk.signInAnonymously(auth);
+  return { auth, authSdk, db: dbSdk.getFirestore(app), sdk: dbSdk };
 }
 
 function message(text) {
@@ -52,21 +53,21 @@ function errorMessage(error) {
   return "토론방에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.";
 }
 
-function drawVotes(snapshot) {
+function drawVotes(snapshot, root = el("results")) {
   const counts = { agree: 0, disagree: 0 };
   snapshot.forEach(doc => {
     const side = doc.data().side;
     if (sides.includes(side)) counts[side]++;
   });
   const total = counts.agree + counts.disagree;
-  el("total").textContent = "총 " + total + "표";
-  const bars = document.querySelectorAll(".debate-bar i");
+  root.querySelector("[data-vote-total]").textContent = "총 " + total + "표";
+  const bars = root.querySelectorAll(".debate-bar i");
   const agreePercent = total ? Math.round(counts.agree * 100 / total) : 0;
   const percentages = { agree: agreePercent, disagree: total ? 100 - agreePercent : 0 };
   sides.forEach((side, index) => {
     const percent = percentages[side];
     bars[index].style.width = percent + "%";
-    el(side + "-count").textContent = labels[side] + " " + counts[side] + "표 (" + percent + "%)";
+    root.querySelector(`[data-count="${side}"]`).textContent = labels[side] + " " + counts[side] + "표 (" + percent + "%)";
   });
 }
 
@@ -100,7 +101,7 @@ async function join(code, current) {
   if (!roomSnap.exists()) return leave("이 코드로 열린 방이 없어요. 네 자리 숫자를 다시 확인해 주세요.");
   const [vote, reason] = await Promise.all([sdk.getDocFromServer(ownVote), sdk.getDocFromServer(ownReason)]);
   if (session !== current) return;
-  Object.assign(current, { sdk, db, room, ownVote, ownReason });
+  Object.assign(current, { sdk, db, room, ownVote, ownReason, instance: roomSnap.data().instance });
   if (vote.exists()) voteForm.elements.side.value = vote.data().side;
   if (reason.exists()) el("reason").value = reason.data().text;
   el("submit").textContent = vote.exists() ? "내 의견 수정" : "내 의견 제출";
@@ -133,6 +134,7 @@ async function join(code, current) {
   }
   listen("room", room, snap => {
     if (!snap.exists()) return leave("선생님이 이 토론방을 지웠어요.");
+    if (snap.data().instance !== current.instance) return leave("새 토론방이에요. 방 코드를 다시 입력해 주세요.");
     current.open = snap.data().open === true;
   });
   listen("votes", votes, drawVotes);
@@ -181,7 +183,7 @@ voteForm.addEventListener("submit", async event => {
     const { sdk, db, room, ownVote, ownReason } = current;
     await sdk.runTransaction(db, async transaction => {
       const roomSnap = await transaction.get(room);
-      if (!roomSnap.exists() || roomSnap.data().open !== true) throw new Error("closed-room");
+      if (!roomSnap.exists() || roomSnap.data().open !== true || roomSnap.data().instance !== current.instance) throw new Error("closed-room");
       const prev = await transaction.get(ownReason);
       transaction.set(ownVote, { side });
       if (prev.exists()) transaction.update(ownReason, { side, text });
@@ -201,3 +203,28 @@ voteForm.addEventListener("submit", async event => {
 
 el("leave").addEventListener("click", () => { leave(); el("code").focus(); });
 document.getElementById("compare-dialog").addEventListener("close", () => leave());
+
+// 학생의 익명 계정을 유지하도록 선생님 로그인은 별도의 Firebase 앱에서 처리한다.
+const teacherPanel = document.getElementById("teacher-panel");
+let teacherController;
+teacherPanel.addEventListener("toggle", async () => {
+  if (!teacherPanel.open) {
+    teacherController?.then(controller => controller.stop()).catch(() => {});
+    return;
+  }
+  document.getElementById("teacher-status").textContent = "선생님 로그인을 준비하고 있어요…";
+  try {
+    if (!teacherController) {
+      const url = new URL("debate-teacher.js", import.meta.url);
+      url.search = new URL(import.meta.url).search;
+      teacherController = Promise.all([import(url), connect("debate-teacher")])
+        .then(([module, services]) => module.teacherControls(services, drawVotes))
+        .catch(error => { teacherController = null; throw error; });
+    }
+    const controller = await teacherController;
+    if (teacherPanel.open) controller.start();
+  } catch {
+    document.getElementById("teacher-status").textContent = "로그인에 연결하지 못했어요. 인터넷 연결을 확인한 후 접었다 다시 열어 주세요.";
+  }
+});
+document.getElementById("compare-dialog").addEventListener("close", () => { teacherPanel.open = false; });

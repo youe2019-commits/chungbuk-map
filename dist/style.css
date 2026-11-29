@@ -586,3 +586,21 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .debate-reasons section { padding:9px 12px; background:white; border:1px solid var(--line); border-radius:8px; }
 .debate-reasons ul { margin:5px 0 0; padding-left:18px; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
 .debate-reasons li + li { margin-top:4px; }
+#teacher-panel { margin-top:16px; padding-top:10px; border-top:1px solid #cbdacc; }
+#teacher-panel summary { padding:10px 0; color:var(--pine); font-size:14px; font-weight:700; cursor:pointer; }
+#teacher-panel button:not(.debate-primary) { border:1px solid var(--line); background:white; }
+.teacher-actions { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+#teacher-tools > label { display:block; margin-top:12px; }
+#teacher-rooms { width:100%; padding:8px; min-height:44px; margin-top:4px; border:1px solid #aab9ad; border-radius:7px; background:white; color:var(--ink); font:inherit; }
+.teacher-code { margin:12px 0; padding:12px; background:#e6efe6; border-radius:8px; }
+#teacher-room h4 { font-size:15px; margin:0; }
+.teacher-code strong { margin-right:12px; font:700 28px/1.6 system-ui; letter-spacing:3px; }
+#teacher-state { font-size:13px; }
+#teacher-results > h4 { margin:14px 0 6px; }
+#teacher-reasons { list-style:none; padding:0; margin:0 0 10px; }
+#teacher-reasons li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; overflow-wrap:anywhere; }
+#teacher-reasons li > div { min-width:0; }
+#teacher-reasons b { display:block; font-size:12px; color:var(--pine); }
+#teacher-reasons [data-side="disagree"] { color:#864728; }
+#teacher-confirm { padding:10px; border:1px solid #ddc4ab; border-radius:8px; background:#fff9ee; }
+#teacher-status:empty { display:none; }
