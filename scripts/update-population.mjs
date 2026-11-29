@@ -1,0 +1,209 @@
+// 충북 읍·면·동 인구를 행정안전부 주민등록 인구 API에서 받아 지도 데이터를 갱신한다.
+// API: 행정안전부_행정동별(통반단위) 성/연령별 주민등록 인구수 (data.go.kr 15108072)
+// GitHub Actions(.github/workflows/update-population.yml)에서 매달 실행. 인증키는 DATA_GO_KR_KEY 비밀값.
+// 행정동이 하나라도 맞지 않거나 숫자가 이상하면 지도 데이터는 그대로 두고 보고서만 남긴다.
+import fs from 'node:fs';
+
+const ENDPOINT = 'https://apis.data.go.kr/1741000/admmSexdAgePpltn';
+const SIDO_CODE = '4300000000'; // 충청북도
+const DATA = 'dist/population-density.js';
+const STATS = 'dist/statistics.js';
+const INDEX = 'dist/index.html';
+const REPORT = 'scripts/population-update-log.md';
+
+const key = process.env.DATA_GO_KR_KEY;
+const lines = [];
+const note = (text) => {
+  console.log(text);
+  lines.push(text);
+};
+
+// 한국 시각
+const now = new Date(Date.now() + 9 * 3600 * 1000);
+const stamp = now.toISOString().slice(0, 16).replace('T', ' ');
+const ym = (date) => `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+const monthsBack = (n) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - n, 1));
+const label = (yyyymm) => `${yyyymm.slice(0, 4)}년 ${Number(yyyymm.slice(4))}월`;
+
+function finish(status, extra = []) {
+  const body = [`# 인구 자동 갱신 기록`, ``, `- 실행: ${stamp} (한국 시각)`, `- 결과: **${status}**`, ...extra, ``, ...lines.map((l) => `    ${l}`), ``].join('\n');
+  fs.writeFileSync(REPORT, body);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `status=${status}\n`);
+  process.exit(0);
+}
+
+// ── 지금 데이터 읽기 ──
+const dataSrc = fs.readFileSync(DATA, 'utf8');
+const rowsMatch = dataSrc.match(/const dongPopulation=(\[.*\]);/s);
+const monthMatch = dataSrc.match(/const dongPopulationMonth='([^']*)';/);
+if (!rowsMatch || !monthMatch) {
+  note('population-density.js 형식을 읽지 못했습니다.');
+  finish('실패');
+}
+const rows = JSON.parse(rowsMatch[1]);
+const currentMonth = monthMatch[1];
+note(`지금 데이터: ${currentMonth}, 행정동 ${rows.length}곳`);
+
+if (!key) {
+  note('DATA_GO_KR_KEY 비밀값이 없습니다.');
+  finish('실패');
+}
+
+// ── API 호출 ──
+function findItems(node) {
+  // 응답 구조가 문서에 없어서, 객체 배열을 찾아 쓴다.
+  if (Array.isArray(node)) return node.length && typeof node[0] === 'object' ? node : null;
+  if (node && typeof node === 'object') {
+    for (const value of Object.values(node)) {
+      const found = findItems(value);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+function findNumber(node, name) {
+  if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) {
+      if (k.toLowerCase() === name.toLowerCase() && Number.isFinite(Number(v))) return Number(v);
+      const found = findNumber(v, name);
+      if (found != null) return found;
+    }
+  }
+  return null;
+}
+
+async function call(admmCd, month, pageNo) {
+  const params = new URLSearchParams({
+    serviceKey: key, admmCd, srchFrYm: month, srchToYm: month,
+    lv: '3', regSeCd: '1', type: 'JSON', numOfRows: '100', pageNo: String(pageNo),
+  });
+  const response = await fetch(`${ENDPOINT}?${params}`);
+  const text = await response.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`HTTP ${response.status}, JSON이 아닌 응답: ${text.slice(0, 300).replace(/\s+/g, ' ')}`);
+  }
+  return json;
+}
+
+async function fetchAll(admmCd, month) {
+  const items = [];
+  for (let page = 1; page <= 20; page++) {
+    const json = await call(admmCd, month, page);
+    const found = findItems(json) || [];
+    if (page === 1) {
+      const head = JSON.stringify(json).slice(0, 400);
+      note(`응답(${admmCd}, ${month}) 앞부분: ${head}`);
+    }
+    items.push(...found);
+    const total = findNumber(json, 'totalCount');
+    if (!found.length || (total != null && items.length >= total) || found.length < 100) break;
+  }
+  return items;
+}
+
+// 항목 이름을 값으로 알아낸다(영문 이름이 문서에 없음).
+function pickFields(item) {
+  const keys = Object.keys(item);
+  const num = (k) => Number.isFinite(Number(String(item[k]).replace(/,/g, '')));
+  const code = keys.find((k) => /^\d{10}$/.test(String(item[k])) && /adm|cd/i.test(k)) || keys.find((k) => /^\d{10}$/.test(String(item[k])));
+  const total = keys.find((k) => /tot/i.test(k) && num(k));
+  const male = keys.find((k) => /^male/i.test(k) && num(k));
+  const female = keys.find((k) => /^fem/i.test(k) && num(k));
+  return {code, total, male, female};
+}
+const toNumber = (v) => Number(String(v).replace(/,/g, ''));
+
+let month = null;
+let byCode = null;
+let fields = null;
+for (const back of [1, 2]) {
+  const candidate = ym(monthsBack(back));
+  try {
+    let items = await fetchAll(SIDO_CODE, candidate);
+    if (!items.length) {
+      note(`${label(candidate)}: 자료 없음`);
+      continue;
+    }
+    fields = pickFields(items[0]);
+    note(`찾은 항목 이름: ${JSON.stringify(fields)} / 전체 항목: ${Object.keys(items[0]).join(', ')}`);
+    let map = new Map(items.filter((i) => fields.code && i[fields.code]).map((i) => [String(i[fields.code]), i]));
+    // 시도 코드로 읍·면·동이 다 오지 않으면 시·군·구별로 다시 받는다.
+    if (rows.some((r) => !map.has(r.code))) {
+      note('시도 단위 응답에 없는 행정동이 있어 시·군·구별로 다시 받습니다.');
+      const sggCodes = [...new Set(rows.map((r) => r.code.slice(0, 5) + '00000'))];
+      for (const sgg of sggCodes) {
+        const more = await fetchAll(sgg, candidate);
+        for (const i of more) if (fields.code && i[fields.code]) map.set(String(i[fields.code]), i);
+      }
+    }
+    month = candidate;
+    byCode = map;
+    break;
+  } catch (error) {
+    note(`${label(candidate)} 호출 오류: ${error.message}`);
+  }
+}
+
+if (!month) finish('실패', ['- 원인: API에서 자료를 받지 못했습니다.']);
+if (!fields.code || !fields.total) finish('실패', ['- 원인: 응답에서 행정기관코드나 총인구수 항목을 찾지 못했습니다.']);
+note(`받은 자료: ${label(month)}, ${byCode.size}건`);
+
+// ── 맞춰 보기 ──
+const missing = rows.filter((r) => !byCode.has(r.code));
+if (missing.length) {
+  finish('실패', [`- 원인: API 자료에 없는 행정동 ${missing.length}곳 (행정동 개편이면 경계 자료도 고쳐야 합니다)`, ...missing.map((r) => `  - ${r.region} ${r.name} (${r.code})`)]);
+}
+const jumps = [];
+const updated = rows.map((r) => {
+  const people = toNumber(byCode.get(r.code)[fields.total]);
+  const diff = people - r.people;
+  if (r.people > 0 && Math.abs(diff) > 500 && Math.abs(diff) / r.people > 0.3) jumps.push(`${r.region} ${r.name}: ${r.people} → ${people}`);
+  return {...r, people};
+});
+if (updated.some((r) => !Number.isFinite(r.people) || r.people < 0)) finish('실패', ['- 원인: 인구 숫자가 올바르지 않습니다.']);
+if (jumps.length) finish('실패', ['- 원인: 한 달 사이 30% 넘게 바뀐 행정동이 있어 확인이 필요합니다.', ...jumps.map((j) => `  - ${j}`)]);
+
+const totalBefore = rows.reduce((s, r) => s + r.people, 0);
+const totalAfter = updated.reduce((s, r) => s + r.people, 0);
+if (label(month) === currentMonth && totalBefore === totalAfter) {
+  finish('변경 없음', [`- 이미 ${currentMonth} 자료입니다.`]);
+}
+
+// ── 파일 쓰기 ──
+let out = dataSrc
+  .replace(rowsMatch[1], () => JSON.stringify(updated))
+  .replace(monthMatch[0], `const dongPopulationMonth='${label(month)}';`)
+  .replace(/인구 행정안전부 주민등록 인구통계\([^)]*\)/, `인구 행정안전부 주민등록 인구통계(${label(month)}, data.go.kr API 자동 갱신)`);
+fs.writeFileSync(DATA, out);
+
+// 시·군 인구(지역 정보 카드·지역 비교)도 같은 달로 맞춘다.
+const countyLines = [];
+if (fields.male && fields.female) {
+  let stats = fs.readFileSync(STATS, 'utf8');
+  for (const region of [...new Set(rows.map((r) => r.region))]) {
+    const items = rows.filter((r) => r.region === region).map((r) => byCode.get(r.code));
+    const male = items.reduce((s, i) => s + toNumber(i[fields.male]), 0);
+    const female = items.reduce((s, i) => s + toNumber(i[fields.female]), 0);
+    const re = new RegExp(`("${region}": \\{[^\\n]*?"male":)\\d+(,"female":)\\d+`);
+    if (re.test(stats)) {
+      stats = stats.replace(re, `$1${male}$2${female}`);
+      countyLines.push(`  - ${region}: ${(male + female).toLocaleString('ko-KR')}명`);
+    }
+  }
+  fs.writeFileSync(STATS, stats);
+} else {
+  note('남녀 인구 항목을 찾지 못해 시·군 인구는 그대로 둡니다.');
+}
+
+// 휴대폰에서도 새 자료가 보이도록 캐시 버전을 바꾼다.
+const version = stamp.replace(/-/g, '').replace(' ', '-').replace(':', '');
+fs.writeFileSync(INDEX, fs.readFileSync(INDEX, 'utf8').replace(/\?v=\d{8}-\d{4}/g, `?v=${version}`));
+
+finish('갱신', [
+  `- 자료: ${currentMonth} → ${label(month)}`,
+  `- 충북 읍·면·동 인구 합계: ${totalBefore.toLocaleString('ko-KR')} → ${totalAfter.toLocaleString('ko-KR')}명`,
+  ...(countyLines.length ? ['- 시·군 인구:', ...countyLines] : []),
+]);

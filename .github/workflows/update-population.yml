@@ -1,0 +1,51 @@
+# 매달 충북 읍·면·동 인구를 받아 인구밀도 지도를 갱신한다 (scripts/update-population.mjs)
+name: 인구 자동 갱신
+
+on:
+  schedule:
+    - cron: '0 1 5 * *' # 매달 5일 오전 10시(한국 시각)
+  workflow_dispatch: # Actions 탭에서 'Run workflow'로 바로 실행
+  push:
+    branches: [main]
+    paths: ['scripts/update-population.mjs'] # 스크립트를 고치면 한 번 시험 실행
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-population
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 인구 받아서 데이터 고치기
+        id: update
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/update-population.mjs
+
+      - name: 바뀐 내용 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist scripts/population-update-log.md
+          if git diff --cached --quiet; then
+            echo "바뀐 내용 없음"
+            exit 0
+          fi
+          git commit -m "인구밀도 지도 자동 갱신: ${{ steps.update.outputs.status }}"
+          git push
+
+      - name: 실패했으면 표시
+        if: steps.update.outputs.status == '실패'
+        run: |
+          cat scripts/population-update-log.md
+          exit 1
