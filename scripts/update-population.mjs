@@ -75,10 +75,10 @@ function findNumber(node, name) {
 // 문서에 기능 이름(오퍼레이션)이 없어 후보를 차례로 시도하고, 맞는 것을 기억한다.
 const OPERATIONS = ['/selectAdmmSexdAgePpltn', '', '/getAdmmSexdAgePpltn', '/selectAdmmSexdAgePpltnList'];
 let operation = null;
-async function call(admmCd, month, pageNo) {
+async function call(admmCd, month, pageNo, lv = '3') {
   const params = new URLSearchParams({
     serviceKey: key, admmCd, srchFrYm: month, srchToYm: month,
-    lv: '3', regSeCd: '1', type: 'JSON', numOfRows: '100', pageNo: String(pageNo),
+    lv, regSeCd: '1', type: 'JSON', numOfRows: '100', pageNo: String(pageNo),
   });
   if (operation == null) {
     for (const op of OPERATIONS) {
@@ -103,14 +103,14 @@ async function call(admmCd, month, pageNo) {
   return json;
 }
 
-async function fetchAll(admmCd, month) {
+async function fetchAll(admmCd, month, lv = '3', quiet = false) {
   const items = [];
   for (let page = 1; page <= 20; page++) {
-    const json = await call(admmCd, month, page);
+    const json = await call(admmCd, month, page, lv);
     const found = findItems(json) || [];
-    if (page === 1) {
+    if (page === 1 && !quiet) {
       const head = JSON.stringify(json).slice(0, 400);
-      note(`응답(${admmCd}, ${month}) 앞부분: ${head}`);
+      note(`응답(${admmCd}, lv ${lv}, ${month}) 앞부분: ${head}`);
     }
     items.push(...found);
     const total = findNumber(json, 'totalCount');
@@ -138,7 +138,16 @@ for (const back of [1, 2]) {
   const candidate = ym(monthsBack(back));
   try {
     let items = await fetchAll(SIDO_CODE, candidate);
+    const sggCodes = [...new Set(rows.map((r) => r.code.slice(0, 5) + '00000'))];
     if (!items.length) {
+      // 충북 전체 코드로는 읍·면·동이 오지 않으면 시·군·구별로 받는다.
+      note(`충북 전체 코드로는 자료가 없어 시·군·구 ${sggCodes.length}곳별로 받습니다.`);
+      for (const [index, sgg] of sggCodes.entries()) items.push(...(await fetchAll(sgg, candidate, '3', index > 0)));
+    }
+    if (!items.length) {
+      // 진단: 읍·면·동 하나를 단일 조회로 물어본다.
+      await fetchAll(rows[0].code, candidate, '7');
+      await fetchAll(sggCodes[0], candidate, '6');
       note(`${label(candidate)}: 자료 없음`);
       continue;
     }
@@ -148,7 +157,6 @@ for (const back of [1, 2]) {
     // 시도 코드로 읍·면·동이 다 오지 않으면 시·군·구별로 다시 받는다.
     if (rows.some((r) => !map.has(r.code))) {
       note('시도 단위 응답에 없는 행정동이 있어 시·군·구별로 다시 받습니다.');
-      const sggCodes = [...new Set(rows.map((r) => r.code.slice(0, 5) + '00000'))];
       for (const sgg of sggCodes) {
         const more = await fetchAll(sgg, candidate);
         for (const i of more) if (fields.code && i[fields.code]) map.set(String(i[fields.code]), i);
