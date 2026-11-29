@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f8f3"><title>충북 지도 · 충청북도 행정지도</title><link rel="stylesheet" href="style.css?v=20261129-2150"><script defer src="geometry.js?v=20261129-2150"></script><script defer src="water.js?v=20261129-2150"></script><script defer src="neighbours.js?v=20261129-2150"></script><script defer src="gyeonggi.js?v=20261129-2150"></script><script defer src="subdivisions.js?v=20261129-2150"></script><script defer src="city-subdivisions.js?v=20261129-2150"></script><script defer src="population-density.js?v=20261129-2150"></script><script defer src="region-stats.js?v=20261129-2150"></script><script defer src="statistics.js?v=20261129-2150"></script><script defer src="map.js?v=20261129-2150"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f8f3"><title>충북 지도 · 충청북도 행정지도</title><link rel="stylesheet" href="style.css?v=20261129-2227"><script defer src="geometry.js?v=20261129-2227"></script><script defer src="water.js?v=20261129-2227"></script><script defer src="neighbours.js?v=20261129-2227"></script><script defer src="gyeonggi.js?v=20261129-2227"></script><script defer src="subdivisions.js?v=20261129-2227"></script><script defer src="city-subdivisions.js?v=20261129-2227"></script><script defer src="population-density.js?v=20261129-2227"></script><script defer src="region-stats.js?v=20261129-2227"></script><script defer src="statistics.js?v=20261129-2227"></script><script defer src="map.js?v=20261129-2227"></script><script type="module" src="debate.js?v=20261129-2227"></script></head>
 <body>
 <svg class="defs" aria-hidden="true"><defs>
 <symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -264,6 +264,34 @@
       <p class="compare-q">어린이가 적은 지역에서는 학교와 마을에 어떤 변화가 생길까요?</p>
     </div>
     <p class="stat-links" data-stat-source>자료 행정안전부 주민등록 인구통계(2026년 10월 말), <a href="https://k-calc.com/region/Chungcheongbuk-do" target="_blank" rel="noopener">지역별 정리</a> · 면적은 행정구역 경계(V-World)로 계산 · '약'은 충북 전체에서 청주를 빼서 계산한 값</p>
+    <section id="debate" aria-labelledby="debate-title">
+      <p class="debate-topic">토론 · 청주 쏠림과 균형 발전</p>
+      <h3 id="debate-title">내 입장 정하기</h3>
+      <p class="debate-motion">충북 예산은 청주보다 인구가 적은 시·군에 더 많이 써야 한다.</p>
+      <form id="debate-join" novalidate>
+        <label for="debate-code">선생님이 알려 준 방 코드</label>
+        <div class="debate-row"><input id="debate-code" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="숫자 4자리" autocomplete="off" required>
+          <button class="debate-primary">방 들어가기</button></div>
+      </form>
+      <div id="debate-room" hidden>
+        <div class="debate-row debate-room-head"><b id="debate-room-title"></b><button type="button" id="debate-leave">방 나가기</button></div>
+        <form id="debate-vote" novalidate>
+          <fieldset id="debate-fields"><legend>나의 입장</legend>
+            <div class="debate-choices"><label><input type="radio" name="side" value="agree"> 찬성</label><label><input type="radio" name="side" value="disagree"> 반대</label></div>
+            <label for="debate-reason">이유 한 줄 <small>(100자 이내)</small></label>
+            <input id="debate-reason" maxlength="100" placeholder="비교 자료를 떠올리며 써 보세요." autocomplete="off" required>
+            <button class="debate-primary" id="debate-submit">내 의견 제출</button>
+          </fieldset>
+        </form>
+      </div>
+      <p id="debate-status" role="status"></p>
+      <div id="debate-results" hidden>
+        <div class="debate-row debate-room-head"><h4>우리 반 투표 결과</h4><span id="debate-total"></span></div>
+        <div class="debate-bar" aria-hidden="true"><i></i><i></i></div>
+        <div class="debate-totals"><b id="debate-agree-count"></b><b id="debate-disagree-count"></b></div>
+        <div class="debate-reasons"><section><h5>찬성 이유</h5><ul id="debate-agree-list"></ul></section><section><h5>반대 이유</h5><ul id="debate-disagree-list"></ul></section></div>
+      </div>
+    </section>
   </section>
   <section data-compare-panel="capital" hidden>
     <p class="compare-lead">우리나라 인구의 절반이 사는 수도권(서울·인천·경기)과 충북을 견주어 봅니다. 지역 사이에는 어떤 차이가 있을까요?</p>

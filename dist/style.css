@@ -551,3 +551,38 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 /* 전국 지도를 쓰지 않으므로 충북/전국 버튼을 숨기고, 학교 검색창을 확대·축소 상자 위에 같은 너비로 둔다 */
 .view-switch[hidden] { display:none; }
 .controls { flex-direction:column-reverse; align-items:stretch; }
+/* 청주와 그 밖의 충북 비교 · 학생 토론 */
+#debate { margin-top:18px; padding:16px; border:1px solid #cbdacc; border-radius:12px; background:#f6f8f2; }
+#debate .debate-topic { margin:0; color:var(--pine); font-size:12px; font-weight:700; }
+#debate-title { margin:2px 0 6px; font-size:19px; }
+#debate .debate-motion { margin:0 0 16px; color:var(--ink); font-size:16px; font-weight:650; line-height:1.5; word-break:keep-all; }
+#debate label, #debate legend { font-size:14px; font-weight:650; }
+#debate small { font-weight:400; }
+.debate-row, .debate-choices, .debate-totals { display:flex; gap:8px; align-items:center; }
+#debate input:not([type=radio]) { width:100%; min-width:0; border:1px solid #aab9ad; border-radius:7px; background:white; padding:9px 10px; min-height:44px; font:inherit; font-size:16px; }
+#debate button { min-height:44px; padding:6px 12px; border-radius:7px; font-size:14px; font-weight:650; white-space:nowrap; }
+#debate .debate-primary { background:var(--pine); color:white; }
+#debate-join .debate-row, #debate-reason { margin-top:5px; }
+.debate-room-head, .debate-totals { justify-content:space-between; }
+.debate-room-head { font-size:14px; }
+#debate-leave { text-decoration:underline; text-underline-offset:3px; }
+#debate-fields { border:0; min-width:0; padding:0; margin:6px 0 0; }
+#debate-fields legend { padding:0; }
+.debate-choices { margin:5px 0 12px; }
+.debate-choices label { display:flex; align-items:center; justify-content:center; flex:1; min-height:44px; border:1px solid #afbeb1; border-radius:7px; background:white; cursor:pointer; }
+.debate-choices label:has(:checked) { border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); background:#e3eee5; }
+.debate-choices input { accent-color:var(--pine); }
+#debate-submit { margin-top:8px; }
+#debate-status { margin:8px 0 0; color:#364f42; }
+#debate-status:empty { display:none; }
+#debate-results { margin-top:16px; padding-top:14px; border-top:1px solid #cbdacc; }
+#debate-results h4, #debate-results h5 { margin:0; font-size:15px; }
+.debate-bar { display:flex; overflow:hidden; height:10px; margin:9px 0 5px; border-radius:6px; background:#dfe4da; }
+.debate-bar i:first-child { background:#33785f; }
+.debate-bar i:last-child { background:#a15c38; }
+.debate-totals { font-size:13px; color:#24684e; }
+.debate-totals b:last-child { color:#864728; }
+.debate-reasons { display:grid; gap:10px; margin-top:14px; }
+.debate-reasons section { padding:9px 12px; background:white; border:1px solid var(--line); border-radius:8px; }
+.debate-reasons ul { margin:5px 0 0; padding-left:18px; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+.debate-reasons li + li { margin-top:4px; }
