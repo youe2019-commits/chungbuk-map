@@ -72,12 +72,27 @@ function findNumber(node, name) {
   return null;
 }
 
+// 문서에 기능 이름(오퍼레이션)이 없어 후보를 차례로 시도하고, 맞는 것을 기억한다.
+const OPERATIONS = ['/selectAdmmSexdAgePpltn', '', '/getAdmmSexdAgePpltn', '/selectAdmmSexdAgePpltnList'];
+let operation = null;
 async function call(admmCd, month, pageNo) {
   const params = new URLSearchParams({
     serviceKey: key, admmCd, srchFrYm: month, srchToYm: month,
     lv: '3', regSeCd: '1', type: 'JSON', numOfRows: '100', pageNo: String(pageNo),
   });
-  const response = await fetch(`${ENDPOINT}?${params}`);
+  if (operation == null) {
+    for (const op of OPERATIONS) {
+      const test = await (await fetch(`${ENDPOINT}${op}?${params}`)).text();
+      if (!test.includes('NO_OPENAPI_SERVICE_ERROR')) {
+        operation = op;
+        note(`맞는 주소: ${ENDPOINT}${op}`);
+        break;
+      }
+      note(`없는 주소: ${ENDPOINT}${op}`);
+    }
+    if (operation == null) throw new Error('맞는 API 주소를 찾지 못했습니다.');
+  }
+  const response = await fetch(`${ENDPOINT}${operation}?${params}`);
   const text = await response.text();
   let json;
   try {
