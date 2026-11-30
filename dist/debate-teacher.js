@@ -1,9 +1,9 @@
-const teacherEmail = "sjgma678@gmail.com";
+const teacherEmails = ["sjgma678@gmail.com", "youe2019@cberi.go.kr"];
 const ui = name => document.getElementById("teacher-" + name);
 const sideLabel = { agree: "찬성", disagree: "반대" };
 
 function isTeacher(user) {
-  return user?.emailVerified && user.email?.toLowerCase() === teacherEmail &&
+  return user?.emailVerified && teacherEmails.includes(user.email?.toLowerCase()) &&
     user.providerData.some(provider => provider.providerId === "google.com");
 }
 
