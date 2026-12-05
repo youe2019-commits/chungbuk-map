@@ -27,16 +27,17 @@ const FPS = 30;
 const s = (sec) => Math.round(sec * FPS);
 const ease = Easing.inOut(Easing.cubic);
 
-// 장면 시간표 (README 시나리오와 같은 순서·길이): 인구 보기 → 학교 분포 보기 → 관심 학교 고르기
+// 장면 시간표 (README 시나리오와 같은 순서·길이): 인구 보기 → 학교 분포 보기 → 관심 학교 고르기 → 함께 생각하기
 const ORDER = [
   ['intro', 12],
-  ['density', 24],
-  ['select', 22],
-  ['danyang', 16],
-  ['city', 22],
-  ['heart', 26],
-  ['cards', 24],
-  ['list', 20],
+  ['density', 21],
+  ['select', 20],
+  ['danyang', 12],
+  ['city', 20],
+  ['heart', 20],
+  ['cards', 19],
+  ['list', 16],
+  ['compare', 26],
   ['outro', 12],
 ];
 const SCENES = {};
@@ -45,7 +46,7 @@ ORDER.reduce((at, [name, sec]) => {
   return at + sec;
 }, 0);
 export const TOTAL_FRAMES = s(ORDER.reduce((sum, [, sec]) => sum + sec, 0));
-const STAGES = ['', '1단계 인구 보기', '2단계 학교 분포 보기', '3단계 관심 학교 고르기'];
+const STAGES = ['', '1단계 인구 보기', '2단계 학교 분포 보기', '3단계 관심 학교 고르기', '4단계 함께 생각하기'];
 
 // ───────── 공통 도우미 ─────────
 
@@ -205,7 +206,7 @@ const CompareFrame = ({f, dur, no, stage, title, request, reasons, left, right, 
         <span style={{fontSize: 44, fontWeight: 800, color: C.ink}}>{title}</span>
       </div>
       <div style={{position: 'absolute', right: 44, top: 40, fontSize: 26, color: C.sub, fontWeight: 600}}>
-        {STAGES[stage]} · {no}/7
+        {STAGES[stage]} · {no}/8
       </div>
 
       {/* 좌우 비교 */}
@@ -375,8 +376,8 @@ const Intro = () => {
       <Caption
         lines={[
           ['충북 학생·학부모·교직원이 우리 지역의 학교를 쉽게 찾아보도록 만든 수업용 지도입니다.', s(5)],
-          ['인구를 보고 → 학교가 어디에 있는지 살피고 → 관심 있는 학교를 고릅니다.', s(7)],
-          ['직접 써 보면서 고친 일곱 장면을 소개합니다.', s(9)],
+          ['인구를 보고 → 학교 분포를 살피고 → 관심 학교를 고르고 → 함께 토론합니다.', s(7)],
+          ['직접 써 보면서 고친 여덟 장면을 소개합니다.', s(9)],
         ]}
         f={f}
       />
@@ -431,16 +432,16 @@ const Cards = () => {
   // 전체 비교 → 옥천중 점에서 점선을 따라 왼쪽으로
   const cam = camAt(f, [
     {t: 0, cx: 640, cy: 400, w: 1280},
-    {t: 8, cx: 640, cy: 400, w: 1280},
-    {t: 10.5, cx: 470, cy: 600, w: 460},
-    {t: 17, cx: 270, cy: 615, w: 540},
-    {t: 22, cx: 270, cy: 615, w: 540},
+    {t: 6.5, cx: 640, cy: 400, w: 1280},
+    {t: 9, cx: 470, cy: 600, w: 460},
+    {t: 14, cx: 270, cy: 615, w: 540},
+    {t: 18, cx: 270, cy: 615, w: 540},
   ]);
-  const ringsAll = interpolate(f, [s(2), s(2.7), s(7.4), s(8)], [0, 1, 1, 0], {
+  const ringsAll = interpolate(f, [s(1.5), s(2.2), s(5.9), s(6.5)], [0, 1, 1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const ringOk = appear(f, s(11));
+  const ringOk = appear(f, s(9.5));
   const before = [
     [55, 357],
     [1218, 337],
@@ -461,7 +462,7 @@ const Cards = () => {
       request="“점선을 짧게 해서 좀 더 가깝게 보이도록 하자.”"
       reasons={[
         ['학교를 여러 곳 찜하니 카드가 양끝으로 흩어졌습니다.', 2],
-        ['카드와 지도 위 점을 가까이 두면 어느 학교인지 바로 연결해 볼 수 있습니다.', 11],
+        ['카드와 지도 위 점을 가까이 두면 어느 학교인지 바로 연결해 볼 수 있습니다.', 9.5],
       ]}
       left={{
         src: 'screens/cards-before.webp',
@@ -494,8 +495,8 @@ const Cards = () => {
       }}
       callout={
         <>
-          <Tag x={490} y={624} text="옥천중 카드는 화면 끝에…" op={appear(f, s(14))} />
-          <Tag x={1430} y={624} text="점 바로 옆에 옥천중" op={appear(f, s(14))} />
+          <Tag x={490} y={624} text="옥천중 카드는 화면 끝에…" op={appear(f, s(12))} />
+          <Tag x={1430} y={624} text="점 바로 옆에 옥천중" op={appear(f, s(12))} />
         </>
       }
     />
@@ -509,18 +510,18 @@ const Heart = () => {
   const dur = SCENES.heart[1];
   const cam = camAt(f, [
     {t: 0, cx: 195, cy: 452, w: 390},
-    {t: 3, cx: 195, cy: 452, w: 390},
-    {t: 6.5, cx: 90, cy: 452, w: 170},
+    {t: 2, cx: 195, cy: 452, w: 390},
+    {t: 5, cx: 90, cy: 452, w: 170},
   ]);
-  const press = interpolate(f, [s(4), s(4.5), s(15), s(15.6)], [0, 1, 1, 0], {
+  const press = interpolate(f, [s(3), s(3.5), s(11), s(11.6)], [0, 1, 1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const pressLeft = interpolate(f, [s(4), s(4.5), s(22), s(22.5)], [0, 1, 1, 0], {
+  const pressLeft = interpolate(f, [s(3), s(3.5), s(18), s(18.5)], [0, 1, 1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const saved = interpolate(f, [s(15.2), s(16.2)], [0, 1], {
+  const saved = interpolate(f, [s(11.2), s(12.2)], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -549,7 +550,7 @@ const Heart = () => {
       request="“하트가 등록되는 것(과정)이 보이도록.”"
       reasons={[
         ['처음에는 누르고 있어도 화면이 그대로였습니다.', 2],
-        ['이제 하트가 커지면 터치가 인식된 걸 알고, 작아져 자리에 남으면 손을 떼도 됩니다.', 10],
+        ['이제 하트가 커지면 터치가 인식된 걸 알고, 작아져 자리에 남으면 손을 떼도 됩니다.', 7.5],
       ]}
       left={{
         src: 'screens/heart-before.webp',
@@ -569,12 +570,12 @@ const Heart = () => {
       }}
       callout={
         <>
-          <Tag x={490} y={624} text="눌러도 변화 없음" op={appear(f, s(7.5))} />
+          <Tag x={490} y={624} text="눌러도 변화 없음" op={appear(f, s(5.5))} />
           <Tag
             x={1430}
             y={624}
             text={saved < 0.5 ? '❤ 커진 하트: 인식됐어요' : '❤ 작아져 남음: 손을 떼도 돼요'}
-            op={appear(f, s(7.5))}
+            op={appear(f, s(5.5))}
           />
         </>
       }
@@ -589,17 +590,17 @@ const List = () => {
   const dur = SCENES.list[1];
   const cam = camAt(f, [
     {t: 0, cx: 640, cy: 400, w: 1280},
-    {t: 2, cx: 640, cy: 400, w: 1280},
-    {t: 5, cx: 640, cy: 420, w: 400},
+    {t: 1.5, cx: 640, cy: 400, w: 1280},
+    {t: 4, cx: 640, cy: 420, w: 400},
   ]);
   const win = (a, b) =>
     interpolate(f, [s(a), s(a) + 8, s(b) - 8, s(b)], [0, 1, 1, 0], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-  const up = win(7, 10);
-  const down = win(10, 13);
-  const del = win(13, 18.5);
+  const up = win(5.5, 7.5);
+  const down = win(7.5, 9.5);
+  const del = win(9.5, 15);
   return (
     <CompareFrame
       f={f}
@@ -608,7 +609,7 @@ const List = () => {
       stage={3}
       title="찜 목록 정리"
       request="“그리고 찜한 학교 목록에서는 학교 순서 변경이나 삭제가 되면 좋겠어.”"
-      reasons={[['먼저 볼 학교는 위로 올리고, 다 본 학교는 그 자리에서 빼고 싶었습니다.', 3]]}
+      reasons={[['먼저 볼 학교는 위로 올리고, 다 본 학교는 그 자리에서 빼고 싶었습니다.', 2.5]]}
       left={{
         src: 'screens/list-before.webp',
         size: [1280, 800],
@@ -639,7 +640,7 @@ const List = () => {
   );
 };
 
-// ───────── 2단계 ④ 제천 행정동 이름 ─────────
+// ───────── 2단계 ④ 충주·제천 읍·면·행정동 ─────────
 
 const City = () => {
   const f = useCurrentFrame();
@@ -648,8 +649,8 @@ const City = () => {
     {t: 0, cx: 640, cy: 400, w: 1280},
     {t: 4, cx: 640, cy: 400, w: 1280},
     {t: 8, cx: 765, cy: 255, w: 330},
-    {t: 15, cx: 765, cy: 255, w: 330},
-    {t: 19, cx: 700, cy: 420, w: 700},
+    {t: 14, cx: 765, cy: 255, w: 330},
+    {t: 17.5, cx: 700, cy: 420, w: 700},
   ]);
   return (
     <CompareFrame
@@ -657,7 +658,7 @@ const City = () => {
       dur={dur}
       no={4}
       stage={2}
-      title="제천 행정동 이름"
+      title="충주·제천 읍·면·행정동"
       request="“충주시와 제천시는 구로 구분해야하나 청주처럼?”"
       reasons={[
         ['제천에서는 읍·면·행정동으로 학교를 찾습니다.', 2],
@@ -694,9 +695,9 @@ const Density = () => {
   const step = interpolate(f, [s(11), s(12)], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const cam = camAt(f, [
     {t: 0, cx: 640, cy: 400, w: 1280},
-    {t: 15.5, cx: 640, cy: 400, w: 1280},
-    {t: 18.5, cx: 440, cy: 420, w: 480},
-    {t: 24, cx: 440, cy: 420, w: 480},
+    {t: 14, cx: 640, cy: 400, w: 1280},
+    {t: 17, cx: 440, cy: 420, w: 480},
+    {t: 21, cx: 440, cy: 420, w: 480},
   ]);
   const second = step >= 0.5;
   return (
@@ -732,8 +733,8 @@ const Density = () => {
       }}
       callout={
         <>
-          <Tag x={490} y={624} text="청주 전체가 한 가지 색" op={appear(f, s(19))} />
-          <Tag x={1430} y={624} text="청주 시내와 바깥 면이 구분됨" op={appear(f, s(19))} />
+          <Tag x={490} y={624} text="청주 전체가 한 가지 색" op={appear(f, s(17.3))} />
+          <Tag x={1430} y={624} text="청주 시내와 바깥 면이 구분됨" op={appear(f, s(17.3))} />
         </>
       }
     />
@@ -801,10 +802,10 @@ const Danyang = () => {
   const dur = SCENES.danyang[1];
   const cam = camAt(f, [
     {t: 0, cx: 640, cy: 400, w: 1280},
-    {t: 2, cx: 640, cy: 400, w: 1280},
-    {t: 5, cx: 610, cy: 425, w: 840},
+    {t: 1.5, cx: 640, cy: 400, w: 1280},
+    {t: 4, cx: 610, cy: 425, w: 840},
   ]);
-  const pick = interpolate(f, [s(8), s(8.6), s(15), s(15.5)], [0, 1, 1, 0], {
+  const pick = interpolate(f, [s(6), s(6.6), s(11), s(11.5)], [0, 1, 1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -832,8 +833,67 @@ const Danyang = () => {
       }}
       callout={
         <>
-          <Tag x={490} y={624} text="읍·면을 고를 수 없음" op={appear(f, s(6))} />
+          <Tag x={490} y={624} text="읍·면을 고를 수 없음" op={appear(f, s(4.5))} />
           <Tag x={1430} y={624} text="단성면 → 단성중 · 한국호텔관광고" op={pick} />
+        </>
+      }
+    />
+  );
+};
+
+// ───────── 4단계 ⑧ 지역 비교와 토론 ─────────
+
+const Compare = () => {
+  const f = useCurrentFrame();
+  const dur = SCENES.compare[1];
+  // 지역 비교 창(가로 720 단위): 인구 → 나이 기준 → 토론 상자로 내려간다.
+  const cam = camAt(f, [
+    {t: 0, cx: 360, cy: 300, w: 720},
+    {t: 7.5, cx: 360, cy: 300, w: 720},
+    {t: 9.5, cx: 360, cy: 735, w: 600},
+    {t: 14.5, cx: 360, cy: 735, w: 600},
+    {t: 17, cx: 360, cy: 1185, w: 720},
+  ]);
+  const ages = interpolate(f, [s(10), s(10.5), s(14.3), s(14.8)], [0, 1, 1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const debate = appear(f, s(17.5));
+  return (
+    <CompareFrame
+      f={f}
+      dur={dur}
+      no={8}
+      stage={4}
+      title="지역 비교와 토론"
+      request={[
+        ['“인구 갱신 때 지역 정보, 지역 비교도 갱신해야지.”', 0],
+        ['“자동 갱신이 되는 ‘60세 이상’, ‘0~9세’로 기준을 바꾸기”', 7.5],
+        ['“청주 쏠림과 균형 발전을 주제로 하자. 이유 쓰기 넣어보자.”', 14.5],
+      ]}
+      reasons={[
+        ['숫자를 손으로 고치지 않아도 매달 새 인구 자료로 다시 계산됩니다.', 2],
+        ['인구 자료가 10살 단위로 나와서 60세 이상·0~9세로 기준을 바꿨습니다.', 9],
+        ['자료를 본 뒤 찬반과 이유를 쓰고, 우리 반 친구들의 생각과 견줘 봅니다.', 16],
+      ]}
+      left={{
+        src: 'screens/compare-before.webp',
+        size: [720, 1640],
+        cam,
+        label: '숫자를 직접 적어 둔 비교 자료',
+      }}
+      right={{
+        src: 'screens/compare-after.webp',
+        size: [720, 1640],
+        cam,
+        label: '매달 자동 계산 + 토론 상자',
+      }}
+      callout={
+        <>
+          <Tag x={490} y={172} text="65세 이상 · 0~14세, 손으로 고침" op={ages} />
+          <Tag x={1430} y={172} text="60세 이상 · 0~9세, 매달 자동 계산" op={ages} />
+          <Tag x={490} y={624} text="자료를 보고 끝" op={debate} />
+          <Tag x={1430} y={624} text="찬반을 고르고 이유 한 줄" op={debate} />
         </>
       }
     />
@@ -880,8 +940,9 @@ const Outro = () => {
       <div style={{opacity: 1 - end}}>
         <Caption
           lines={[
-            ['인구를 보고, 학교가 어디에 있는지 살피고, 관심 있는 학교를 고르는 지도.', s(0.8)],
-            ['직접 써 보며 일곱 장면을 고쳤습니다.', s(1.6)],
+            ['인구를 보고, 학교 분포를 살피고, 관심 학교를 고르고, 함께 토론하는 지도.', s(0.8)],
+            ['그 밖에도 인구 자료 매달 자동 갱신 · 뒤로가기는 처음 화면으로 · 넓어진 검색창', s(1.8)],
+            ['직접 써 보며 여덟 장면을 고쳤습니다.', s(2.8)],
           ]}
           f={f}
         />
@@ -898,20 +959,27 @@ const Outro = () => {
       >
         <div style={{fontSize: 96, fontWeight: 800, color: C.green}}>충북 지도</div>
         <div style={{fontSize: 34, color: C.ink, fontWeight: 600}}>
-          인구 보기 · 학교 분포 보기 · 관심 학교 고르기
+          인구 보기 · 학교 분포 보기 · 관심 학교 고르기 · 함께 생각하기
         </div>
-        <div
-          style={{
-            marginTop: 20,
-            padding: '12px 30px',
-            borderRadius: 14,
-            background: '#fff',
-            fontSize: 32,
-            color: C.green,
-            fontWeight: 700,
-          }}
-        >
-          youe2019-commits.github.io/chungbuk-map/dist/
+        <div style={{marginTop: 20, display: 'flex', alignItems: 'center', gap: 36}}>
+          <div style={{padding: 14, borderRadius: 18, background: '#fff', boxShadow: '0 8px 24px rgba(0,0,0,.1)'}}>
+            <Img src={staticFile('trailer/qr.png')} style={{width: 220, height: 220, display: 'block'}} />
+          </div>
+          <div style={{textAlign: 'left'}}>
+            <div style={{fontSize: 28, color: C.sub, fontWeight: 600, marginBottom: 12}}>QR 코드로 바로 열기</div>
+            <div
+              style={{
+                padding: '12px 30px',
+                borderRadius: 14,
+                background: '#fff',
+                fontSize: 32,
+                color: C.green,
+                fontWeight: 700,
+              }}
+            >
+              youe2019-commits.github.io/chungbuk-map/dist/
+            </div>
+          </div>
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
@@ -945,6 +1013,9 @@ export const ChungbukIntro = () => (
     </Sequence>
     <Sequence from={SCENES.list[0]} durationInFrames={SCENES.list[1]}>
       <List />
+    </Sequence>
+    <Sequence from={SCENES.compare[0]} durationInFrames={SCENES.compare[1]}>
+      <Compare />
     </Sequence>
     <Sequence from={SCENES.outro[0]} durationInFrames={SCENES.outro[1]}>
       <Outro />
