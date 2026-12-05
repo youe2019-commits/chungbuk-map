@@ -37,6 +37,8 @@ function pathArea(d){
 const legend=$('density-legend');
 // 범례의 기준 달은 데이터 파일(매달 자동 갱신)에서 읽는다.
 if(typeof dongPopulationMonth==='string') legend.querySelector('.legend-note').textContent='읍·면·동별 · '+dongPopulationMonth;
+// 지역 정보 창의 주민등록인구 기준 달도 같은 자료에 맞춘다.
+if(typeof dongPopulationMonth==='string') document.querySelectorAll('.stat-date').forEach(el=>{if(el.textContent.includes('주민등록')) el.textContent=dongPopulationMonth+' 말 · 주민등록 주소지 기준';});
 legend.insertAdjacentHTML('beforeend','<div class="legend-steps">'+densitySteps.map(([,color,text])=>`<span><i style="background:${color}"></i>${text}</span>`).join('')+'</div>'
   +'<div class="legend-compact"><em>적음</em>'+[...densitySteps].reverse().map(([,color,text])=>`<i style="background:${color}" title="${text}"></i>`).join('')+'<em>많음</em></div>');
 // 지역을 선택하면 범례를 한 줄로 줄여 학교 카드와 겹치지 않게 한다(가로 휴대폰 화면에서는 숨김).
