@@ -1,5 +1,6 @@
 import {
   AbsoluteFill,
+  Audio,
   Easing,
   Img,
   Sequence,
@@ -8,7 +9,7 @@ import {
   useCurrentFrame,
 } from 'remotion';
 
-// 사진은 public/screens/ (video/README.md 참고)
+// 사진은 public/screens/, 소리는 public/audio/intro-audio.mp3 (video/README.md 참고)
 // 컴퓨터 화면 1280×800, 휴대폰 화면 390×844
 
 const FONT = '"Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif';
@@ -990,6 +991,8 @@ const Outro = () => {
 
 export const ChungbukIntro = () => (
   <AbsoluteFill style={{background: C.bg, fontFamily: FONT, wordBreak: 'keep-all'}}>
+    {/* 배경음악·효과음: scripts/make-intro-audio.py로 합성 (장면 시간을 바꾸면 스크립트도 같이) */}
+    <Audio src={staticFile('audio/intro-audio.mp3')} />
     <Sequence from={SCENES.intro[0]} durationInFrames={SCENES.intro[1]}>
       <Intro />
     </Sequence>
