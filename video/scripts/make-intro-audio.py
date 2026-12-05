@@ -1,6 +1,6 @@
 # 소개 영상(ChungbukIntro) 배경음악·효과음 만들기 (외부 음원 없이 직접 합성)
 # 실행: python3 scripts/make-intro-audio.py  →  public/audio/intro-audio.mp3
-# 트레일러와 다른 곡: G장조, 80BPM, 길고 짧은 리듬의 피아노. 자막을 읽는 영상이라 트레일러보다 조용하게.
+# 트레일러와 다른 곡: G장조, 92BPM, 밝고 통통 튀는 피아노(장화음 위주, 높은 음역). 자막을 읽는 영상이라 트레일러보다 조용하게.
 # 효과음 시각(초)은 src/ChungbukIntro.jsx 장면 시간표(ORDER)와 각 장면 안의 시각에 맞춘다.
 import os
 import subprocess
@@ -42,7 +42,7 @@ def hz(note):
     return 440.0 * 2 ** ((note - 69) / 12)
 
 
-def piano(f, dur=1.6, decay=3.2):
+def piano(f, dur=1.4, decay=4.2):
     t = t_of(dur)
     s = np.sin(2 * np.pi * f * t) + 0.28 * np.sin(4 * np.pi * f * t) + 0.09 * np.sin(6 * np.pi * f * t)
     s += 0.04 * np.sin(2 * np.pi * f * 1.003 * t)  # 살짝 겹친 울림
@@ -51,16 +51,16 @@ def piano(f, dur=1.6, decay=3.2):
 
 # ───────── 배경음악 ─────────
 music = np.zeros((2, N))
-BEAT = 60 / 80
-BAR = BEAT * 4  # 3초
+BEAT = 60 / 92
+BAR = BEAT * 4  # 약 2.6초
 # [왼손 근음, 오른손 화음 세 음]
-PROG_A = [[43, 59, 62, 67], [40, 59, 64, 67], [36, 60, 64, 67], [38, 57, 62, 66]]  # G Em C D
-PROG_B = [[36, 60, 64, 67], [35, 59, 62, 67], [33, 57, 60, 64], [38, 57, 62, 66]]  # C G/B Am D
+PROG_A = [[43, 59, 62, 67], [38, 57, 62, 66], [36, 60, 64, 67], [38, 57, 62, 66]]  # G D C D
+PROG_B = [[36, 60, 64, 67], [43, 59, 62, 67], [38, 57, 62, 66], [43, 59, 62, 67]]  # C G D G
 # 오른손: (박, 화음 안의 몇 번째 음, 옥타브 올림)
-RIGHT = [(0, 0, 12), (0.75, 1, 12), (1.5, 2, 12), (2, 1, 12), (3, 2, 12), (3.5, 0, 24)]
-RIGHT_SPARSE = [(0, 0, 12), (2, 2, 12)]
-# B 부분에서 가끔 얹는 짧은 선율 (두 마디마다, 화음 안의 음으로)
-MELODY = [(0, 2, 24), (1, 1, 24), (2, 2, 24)]
+RIGHT = [(0, 0, 24), (0.75, 1, 24), (1.5, 2, 24), (2, 1, 24), (2.5, 2, 24), (3, 0, 36), (3.5, 2, 24)]
+RIGHT_SPARSE = [(0, 0, 24), (2, 2, 24), (3, 0, 36)]
+# 두 마디마다 높은 음역에 얹는 짧은 선율 (화음 안의 음으로)
+MELODY = [(0, 2, 36), (1, 1, 36), (1.5, 2, 36), (2, 0, 36)]
 
 END_BAR = int((SCENE['outro'] + 7.5) // BAR)  # 마지막 화음을 치는 마디
 for b in range(END_BAR):
@@ -72,17 +72,17 @@ for b in range(END_BAR):
     if not sparse:
         add(music, start + 2 * BEAT, piano(hz(ch[0] + 19), 2.0, 2.4), gain=0.035)
     for beat, idx, up in RIGHT_SPARSE if sparse else RIGHT:
-        add(music, start + beat * BEAT, piano(hz(ch[1 + idx] + up - 12)), pan=0.25 if idx % 2 else -0.25, gain=0.05)
-    if section == 1 and b % 2 == 1:
+        add(music, start + beat * BEAT, piano(hz(ch[1 + idx] + up - 12)), pan=0.25 if idx % 2 else -0.25, gain=0.045)
+    if b % 2 == 1 and not sparse:
         for beat, idx, up in MELODY:
             add(music, start + beat * BEAT, piano(hz(ch[1 + idx] + up - 12), 1.4, 3.6), gain=0.03)
 
 # 마지막: G 화음을 천천히 펼쳐 치고 울림이 사라짐
 end = END_BAR * BAR
-for k, n in enumerate([43, 55, 59, 62, 67, 71]):
+for k, n in enumerate([43, 55, 59, 62, 67, 71, 74, 79]):
     add(music, end + k * 0.12, piano(hz(n), 6.0, 0.9), pan=(k - 2.5) * 0.12, gain=0.045)
 
-sos = butter(2, 4800, 'low', fs=SR, output='sos')
+sos = butter(2, 7500, 'low', fs=SR, output='sos')
 music = sosfilt(sos, music, axis=1)
 tt = np.arange(N) / SR
 music *= np.clip(tt / 1.5, 0, 1) * np.clip((LENGTH - tt) / 2.5, 0, 1)
@@ -136,7 +136,7 @@ add(sfx, S['compare'] + 17.5, click(), gain=0.07)  # 찬성 고르기
 for k, n in enumerate([79, 83, 86, 91]):  # 마지막 앱 이름·QR
     add(sfx, S['outro'] + 8.5 + k * 0.1, bell(hz(n), 1.6), pan=(k - 1.5) * 0.3, gain=0.035)
 
-mix = (music + sfx) * 10 ** (12 / 20)
+mix = (music + sfx) * 10 ** (13.5 / 20)
 knee = 0.7
 over = np.abs(mix) > knee
 mix[over] = np.sign(mix[over]) * (knee + (1 - knee) * np.tanh((np.abs(mix[over]) - knee) / (1 - knee)))
