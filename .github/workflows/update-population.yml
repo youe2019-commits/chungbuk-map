@@ -3,7 +3,9 @@ name: 인구 자동 갱신
 
 on:
   schedule:
-    - cron: '0 1 5 * *' # 매달 5일 오전 10시(한국 시각)
+    # 매달 5·6·7·10일 오전 10시 17분(한국 시각). 5일에 공공데이터포털이 멈춰도 다음 날 다시 받는다.
+    # 정각은 GitHub 예약 실행이 몰려 늦어지거나 빠지기 쉬워 17분으로 둔다.
+    - cron: '17 1 5,6,7,10 * *'
   workflow_dispatch: # Actions 탭에서 'Run workflow'로 바로 실행
   push:
     branches: [main]
@@ -36,6 +38,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 이미 받은 달이라 바뀐 것이 없으면(변경 없음) 기록만 바뀌므로 커밋하지 않는다.
+          if [ "${{ steps.update.outputs.status }}" = "변경 없음" ]; then
+            echo "변경 없음: 커밋하지 않음"
+            exit 0
+          fi
           git add dist scripts/population-update-log.md
           if git diff --cached --quiet; then
             echo "바뀐 내용 없음"

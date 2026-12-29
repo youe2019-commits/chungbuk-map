@@ -82,7 +82,9 @@ cd dist && python3 -m http.server 8765
 
 ## 인구 자동 갱신 (GitHub Actions)
 
-- `.github/workflows/update-population.yml`이 매달 5일 10시(한국 시각)에 `scripts/update-population.mjs`를 실행합니다.
+- `.github/workflows/update-population.yml`이 매달 5·6·7·10일 10시 17분(한국 시각)에 `scripts/update-population.mjs`를 실행합니다.
+  5일에 공공데이터포털 연결이 안 되면 다음 실행에서 다시 받고, 이미 받은 달이면 '변경 없음'으로 끝나 커밋하지 않습니다.
+  연결이 실패하면 원인(시간 초과 등)과 공공데이터포털 접속 진단이 기록에 남습니다.
   Actions 탭의 'Run workflow'로 바로 실행할 수도 있습니다.
 - 행정안전부 행정동별 주민등록 인구 API(`https://apis.data.go.kr/1741000/admmSexdAgePpltn/selectAdmmSexdAgePpltn`)를
   시·군·구 코드별(`lv=3`)로 불러 `population-density.js`, `statistics.js`(시·군 남녀 인구), `region-stats.js`(지역 비교), `nearby-areas.js`(세종·화성), `index.html` 캐시 버전을 고칩니다.
