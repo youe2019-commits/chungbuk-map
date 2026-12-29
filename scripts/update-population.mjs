@@ -84,7 +84,8 @@ async function get(url) {
       const response = await fetch(url);
       return {status: response.status, text: await response.text()};
     } catch (error) {
-      if (attempt >= 3) throw error;
+      // 'fetch failed'만으로는 원인을 알 수 없어 실제 원인(시간 초과, 연결 거부 등)을 붙인다.
+      if (attempt >= 3) throw new Error(`${error.message} (${error.cause?.code || error.cause?.message || '원인 모름'})`);
       await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
     }
   }
@@ -195,6 +196,15 @@ for (const back of [1, 2]) {
     break;
   } catch (error) {
     note(`${label(candidate)} 호출 오류: ${error.message}`);
+    // 진단: 공공데이터포털 다른 주소에는 닿는지 확인한다(해외 접속 차단인지, API만 문제인지).
+    for (const url of ['https://www.data.go.kr/', 'http://apis.data.go.kr/', 'https://apis.data.go.kr/']) {
+      try {
+        const r = await fetch(url, {signal: AbortSignal.timeout(15000)});
+        note(`진단 ${url}: HTTP ${r.status}`);
+      } catch (e) {
+        note(`진단 ${url}: 연결 안 됨 (${e.cause?.code || e.name})`);
+      }
+    }
     // 가장 최근 달에서 오류가 나면 더 오래된 달로 넘어가지 않고 멈춘다.
     break;
   }
