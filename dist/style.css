@@ -604,3 +604,7 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 #teacher-reasons [data-side="disagree"] { color:#864728; }
 #teacher-confirm { padding:10px; border:1px solid #ddc4ab; border-radius:8px; background:#fff9ee; }
 #teacher-status:empty { display:none; }
+
+/* 세종·화성 읍·면·동 인구밀도는 인구밀도 지도에서만 보이고, 고르면 회색 지역 이름을 숨긴다. */
+#map:not(.density-mode) .nearby-density { display:none; }
+.neighbour-label.muted, .neighbour-cities .city-name.muted { opacity:0; transition:opacity .45s ease; }

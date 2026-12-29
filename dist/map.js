@@ -102,7 +102,8 @@ world.insertBefore(neighbourLayer,$('districts'));
 const neighbourLabels=[];
 const neighbourData=typeof neighbours==='object'?neighbours:[];
 // 서울·과천·세종은 누르면 그곳에 있는 행정부처를 학교처럼 점과 카드로 보여 준다.
-const ministryAreaNames=['서울특별시','과천시','세종특별자치시'];
+// 세종·화성은 누르면 행정구역(세종 읍·면·동, 화성 4개 구)도 나눠 보여 준다.
+const ministryAreaNames=['서울특별시','과천시','세종특별자치시','화성시'];
 const ministryAreaPaths={};
 for(const {name,path} of neighbourData){
   const ministry=ministryAreaNames.includes(name);
@@ -125,6 +126,8 @@ const cityData=typeof gyeonggiCities==='object'
   : [];
 const gwacheon=cityData.find(city=>city.name==='과천시');
 if(gwacheon) ministryAreaPaths['과천시']=gwacheon.path;
+const hwaseong=cityData.find(city=>city.name==='화성시');
+if(hwaseong) ministryAreaPaths['화성시']=hwaseong.path;
 // 세 지역은 회색을 유지하되 지형 음영을 입힌다(전국 지형 지도에서 음영만 뽑은 이미지).
 const areaTerrain={'서울특별시':['area-seoul.webp',-299,-327,249,206],'과천시':['area-gwacheon.webp',-185,-156,56,55],'세종특별자치시':['area-sejong.webp',-89,378,170,242]};
 const areaShade=element(neighbourLayer,'g',{class:'area-terrain','pointer-events':'none'});
@@ -134,6 +137,17 @@ for(const [name,[href,x,y,width,height]] of Object.entries(areaTerrain)){
   element(element(areaShade,'clipPath',{id}),'path',{d:ministryAreaPaths[name]});
   element(areaShade,'image',{href:href+'?v=20261120-1420',x,y,width,height,preserveAspectRatio:'none','clip-path':`url(#${id})`});
 }
+// 세종·화성 읍·면·동 인구밀도(인구밀도 지도에서만 보임). 아직 인구를 받지 않은 곳은 회색으로 둔다.
+const nearbyDensity=element(areaShade,'g',{class:'nearby-density'});
+const nearbyRows=typeof nearbyPopulation==='object'?nearbyPopulation:[];
+for(const region of new Set(nearbyRows.map(row=>row.region))){
+  const rows=nearbyRows.filter(row=>row.region===region && Number.isFinite(row.people));
+  if(!rows.length)continue;
+  // 읍·면·동 경계 사이의 작은 틈은 지역 전체 색으로 메운다.
+  const area=rows.reduce((sum,row)=>sum+pathArea(row.path),0), people=rows.reduce((sum,row)=>sum+row.people,0);
+  element(nearbyDensity,'path',{d:rows.map(row=>row.path).join(''),fill:densityColor(people/area),'fill-rule':'nonzero'});
+  dongDensityByRegion.set(region,rows.map(row=>element(nearbyDensity,'path',{d:row.path,fill:densityColor(row.people/pathArea(row.path)),class:'dong-density','fill-rule':'evenodd'})));
+}
 const areaOutlines=new Map();
 for(const name of ministryAreaNames) if(ministryAreaPaths[name])
   areaOutlines.set(name,element(areaShade,'path',{d:ministryAreaPaths[name],class:'area-outline'}));
@@ -141,11 +155,17 @@ const cityLayer=element(neighbourLayer,'g',{class:'neighbour-cities','pointer-ev
 const cityLabels=[];
 for(const {name,path} of cityData) element(cityLayer,'path',name==='과천시'
   ?{d:path,class:'ministry-town','data-ministry-area':'서울특별시','pointer-events':'all',role:'button',tabindex:0,'aria-label':'서울·과천 · 행정부처 보기'}
+  :name==='화성시'
+  ?{d:path,class:'ministry-town','data-ministry-area':'화성시','pointer-events':'all',role:'button',tabindex:0,'aria-label':'화성시 · 4개 구 보기'}
   :{d:path});
+// 세종·화성을 고르면 회색 지역 이름은 숨기고 그 안의 행정구역 이름을 보여 준다.
+const areaNameLabels=new Map();
 for(const {name,label:[x,y]} of cityData){
   const text=element(cityLayer,'text',{x,y,class:'city-name','text-anchor':'middle','dominant-baseline':'central'});
   text.textContent=name;cityLabels.push(text);
+  if(name==='화성시') areaNameLabels.set(name,text);
 }
+neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLabels.set(name,neighbourLabels[i])});
 neighbourLayer.append(neighbourNames);
 // Sub-areas (청주 4개 구, 진천·음성·보은 읍·면) appear over the district once school cards are shown there.
 const guLayer=document.createElementNS(ns,'g');guLayer.id='gu-layer';
@@ -192,7 +212,8 @@ function liftDensity(region){
 }
 let selectedGu='';
 function syncGu(){
-  const on=!favoritesOnly && guGroups.has(selected) && typeInputs.some(input=>input.checked);
+  // 충북 시·군은 학교 필터를 켰을 때, 세종·화성은 고르면 바로 행정구역을 보여 준다.
+  const on=!favoritesOnly && guGroups.has(selected) && (isMinistryArea(selected) || typeInputs.some(input=>input.checked));
   if(!on && !favoritesOnly) selectedGu='';
   const shown=on?selected:'';
   // When the parts first appear, lift each one briefly so it reads as something to press.
@@ -217,10 +238,12 @@ function syncGu(){
     }
   }
   for(const [name,label] of labels) label.classList.toggle('muted',on && name===shown);
+  for(const [name,label] of areaNameLabels) label.classList.toggle('muted',on && name===shown);
 }
 function toggleGu(name){
   selectedGu=selectedGu===name?'':name;
-  $('announce').textContent=selectedGu?selected+' '+selectedGu+' 학교 보기':selected+' 전체 학교 보기';
+  const what=isMinistryArea(selected)?'':' 학교 보기';
+  $('announce').textContent=selectedGu?selected+' '+selectedGu+what:selected+' 전체'+(what||' 보기');
   updateFilters();
 }
 let selected='',z=1,base=1,origin=[0,0],center=[W/2,H/2],vw=0,vh=0;
