@@ -250,6 +250,8 @@ function toggleGu(name){
   updateFilters();
 }
 let selected='',z=1,base=1,origin=[0,0],center=[W/2,H/2],vw=0,vh=0;
+// 처음 화면은 충북과 함께 세종·경기 화성까지 보이도록 맞춘다(homeView).
+let availW=0,availH=0,homeZ=1,homeCenter=[W/2,H/2];
 // The map can zoom out until all of South Korea (the grey provinces) fits on screen.
 const nationBounds=(()=>{
   let x0=0,y0=0,x1=W,y1=H;
@@ -1249,10 +1251,19 @@ function dimensions(){
     }
   }
   origin=[left+(vw-left-right)/2,top+(vh-top-bottom)/2];
-  base=Math.max(.01,Math.min((vw-left-right)/W,(vh-top-bottom)/H)*.995);
+  availW=vw-left-right;availH=vh-top-bottom;
+  base=Math.max(.01,Math.min(availW/W,availH/H)*.995);
   const [nx0,ny0,nx1,ny1]=nationBounds;
   zMin=Math.min(1,Math.min((vw-left-right)/(nx1-nx0),(vh-top-bottom)/(ny1-ny0))/base);
   $('zoom-range').min=zMin.toFixed(3);
+  homeView();
+}
+function homeView(){
+  const boxes=[[[0,0],[W,H]],...['화성시','세종특별자치시'].filter(name=>ministryAreaPaths[name]).map(areaBounds)];
+  const l=Math.min(...boxes.map(([[x]])=>x)),t=Math.min(...boxes.map(([[,y]])=>y));
+  const r=Math.max(...boxes.map(([,[x]])=>x)),b=Math.max(...boxes.map(([,[,y]])=>y));
+  homeCenter=[(l+r)/2,(t+b)/2];
+  homeZ=Math.max(zMin,Math.min(1,Math.min(availW/(r-l),availH/(b-t))/base*.97));
 }
 function draw(){
   const k=base*z;
@@ -1265,7 +1276,8 @@ function draw(){
   center=[Math.min(bx1+origin[0]/k-50,Math.max(bx0-(vw-origin[0])/k+50,center[0])),Math.min(by1+origin[1]/k-50,Math.max(by0-(vh-origin[1])/k+50,center[1]))];
   world.setAttribute('transform',`translate(${origin[0]} ${origin[1]}) scale(${k}) translate(${-center[0]} ${-center[1]})`);
   const overviewSize=Math.min(20,Math.max(compact.matches?11:12,19*base));
-  const size=Math.min(24,overviewSize+3*Math.log2(z));
+  // 처음 화면(조금 줄여 보는 배율)에서도 시·군 이름은 예전 처음 화면 크기로 두고, 더 줄일 때부터 작아진다.
+  const size=Math.min(24,overviewSize+3*Math.log2(z>=homeZ-.001?Math.max(z,1):z/homeZ));
   labels.forEach((label,name)=>{
     const x=Number(label.getAttribute('x')),y=Number(label.getAttribute('y'));
     // Approximately 44 map units of usable width at Jeungpyeong's label position.
@@ -1278,7 +1290,7 @@ function draw(){
   const guSize=Math.min(17,12+2*Math.log2(z));
   for(const text of guLabels){text.style.fontSize=(guSize/k)+'px';text.style.strokeWidth=(2.6/k)+'px'}
   guLayer.classList.toggle('show-dong-names',guGroups.has(selected) && z>=1.4*fittedZoom(areaBounds(selected)));
-  cityLayer.classList.toggle('far',z<.7);
+  cityLayer.classList.toggle('far',z<.7*homeZ);
   for(const text of cityLabels){text.style.fontSize=(Math.max(10,Math.min(13,10.5+1.5*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.2/k)+'px'}
   for(const text of neighbourLabels){text.style.fontSize=(Math.max(10,Math.min(15,11+2*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.4/k)+'px'}
   $('zoom-range').value=z;
@@ -1304,7 +1316,7 @@ function fitSelection(){
     const [[l,t],[r,b]]=areaBounds(selected);
     center=[(l+r)/2,(t+b)/2];
     z=fittedZoom([[l,t],[r,b]]);
-  }else{center=[W/2,H/2];z=1}
+  }else{center=[...homeCenter];z=homeZ}
   draw();
 }
 const isMinistryArea=name=>name!=='과천시' && Boolean(ministryAreaPaths[name]);
