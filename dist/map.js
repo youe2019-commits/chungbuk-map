@@ -1180,9 +1180,10 @@ function layoutRegionCards(){
   empty.hidden=!favoritesOnly || visible.length>0;
   if(!empty.hidden) empty.textContent=(selected?selected+'에':'지도에')+' 찜한 학교가 없습니다.';
   if(!visible.length){annotationView=null;return}
-  const bounds=selected?areaBounds(selected):[[0,0],[W,H]];
-  const scale=selected?base*fittedZoom(bounds):base;
-  const midX=(bounds[0][0]+bounds[1][0])/2, midY=(bounds[0][1]+bounds[1][1])/2;
+  // 지역을 고르지 않았을 때(찜한 학교만 보기)는 처음 화면(homeView) 배율에 맞춰 카드를 놓는다.
+  const bounds=selected?areaBounds(selected):null;
+  const scale=selected?base*fittedZoom(bounds):base*homeZ;
+  const [midX,midY]=selected?[(bounds[0][0]+bounds[1][0])/2,(bounds[0][1]+bounds[1][1])/2]:homeCenter;
   annotationView={scale,midX,midY};
   for(const card of visible){
     const marker=card.marker;
@@ -1196,7 +1197,9 @@ function layoutRegionCards(){
     return;
   }
   const blockers=[];
-  for(const label of labels.values()){
+  // 시·군 이름과, 함께 보이는 구 이름(청주 4개 구 등)을 기관 카드가 가리지 않게 한다.
+  const shownGuLabels=guLayer.classList.contains('visible')?[...(guGroups.get(selected)?.querySelectorAll('.gu-label')||[])]:[];
+  for(const label of [...labels.values(),...shownGuLabels]){
     const px=origin[0]+(Number(label.getAttribute('x'))-midX)*scale;
     const py=origin[1]+(Number(label.getAttribute('y'))-midY)*scale;
     blockers.push([px-36,py-15,px+36,py+15]);
@@ -1287,7 +1290,8 @@ function draw(){
     label.classList.toggle('active',selected===name);
   });
   syncLegend();
-  const guSize=Math.min(17,12+2*Math.log2(z));
+  // 가로 휴대폰은 지도가 낮게 보여 읍·면 이름끼리 겹치기 쉬우므로 조금 작게 둔다.
+  const guSize=Math.min(compact.matches && vh<425 ? 14 : 17,12+2*Math.log2(z));
   for(const text of guLabels){text.style.fontSize=(guSize/k)+'px';text.style.strokeWidth=(2.6/k)+'px'}
   guLayer.classList.toggle('show-dong-names',guGroups.has(selected) && z>=1.4*fittedZoom(areaBounds(selected)));
   cityLayer.classList.toggle('far',z<.7*homeZ);

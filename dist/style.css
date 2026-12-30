@@ -615,3 +615,14 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 #office-org .org-head a { color:inherit; }
 #office-org .org-sub a { display:inline-block; max-width:100%; padding:3px 0; color:#245b49; text-underline-offset:3px; }
 #office-org-body > .stat-date { margin:10px 0 0; }
+
+/* 가로 휴대폰에서 서울·세종·화성을 고르면 학교를 고를 때처럼 확대 상자를 왼쪽으로 옮겨, 오른쪽의 부처 카드와 겹치지 않게 한다. */
+@media(min-width:540px) and (max-height:485px) {
+  .field:has(#panel.ministry-area:not([hidden])) .controls { left: 8px; right: auto; }
+  .field:has(#panel.ministry-area:not([hidden])) .scale { bottom: 70px; }
+}
+/* 가로 휴대폰에서 확대 상자(검색창 포함)가 왼쪽으로 옮겨질 때 축척이 검색창과 겹치지 않게 그 위로 올린다. */
+@media(min-width:540px) and (max-height:485px) {
+  .field:has(#school-filter:not([hidden])) .scale,
+  .field:has(#panel.ministry-area:not([hidden])) .scale { bottom: 128px; }
+}
