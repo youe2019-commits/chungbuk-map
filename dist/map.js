@@ -1261,8 +1261,18 @@ function dimensions(){
   $('zoom-range').min=zMin.toFixed(3);
   homeView();
 }
+// 화성은 서쪽 바다의 작은 섬들을 빼고 본토(큰 조각)만으로 범위를 잡아, 처음 화면이 너무 작아지지 않게 한다.
+function mainlandBounds(path){
+  const rings=path.split('M').filter(Boolean).map(ring=>{
+    const n=ring.match(/-?\d+(?:\.\d+)?/g).map(Number), xs=n.filter((_,i)=>i%2===0), ys=n.filter((_,i)=>i%2);
+    return {box:[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],area:pathArea('M'+ring)};
+  });
+  const big=Math.max(...rings.map(ring=>ring.area));
+  const keep=rings.filter(ring=>ring.area>=big*.05).map(ring=>ring.box);
+  return [[Math.min(...keep.map(([[x]])=>x)),Math.min(...keep.map(([[,y]])=>y))],[Math.max(...keep.map(([,[x]])=>x)),Math.max(...keep.map(([,[,y]])=>y))]];
+}
 function homeView(){
-  const boxes=[[[0,0],[W,H]],...['화성시','세종특별자치시'].filter(name=>ministryAreaPaths[name]).map(areaBounds)];
+  const boxes=[[[0,0],[W,H]],...(ministryAreaPaths['화성시']?[mainlandBounds(ministryAreaPaths['화성시'])]:[]),...(ministryAreaPaths['세종특별자치시']?[areaBounds('세종특별자치시')]:[])];
   const l=Math.min(...boxes.map(([[x]])=>x)),t=Math.min(...boxes.map(([[,y]])=>y));
   const r=Math.max(...boxes.map(([,[x]])=>x)),b=Math.max(...boxes.map(([,[,y]])=>y));
   homeCenter=[(l+r)/2,(t+b)/2];
