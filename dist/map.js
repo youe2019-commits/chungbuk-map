@@ -212,8 +212,8 @@ function liftDensity(region){
 }
 let selectedGu='';
 function syncGu(){
-  // 충북 시·군은 학교 필터를 켰을 때, 세종·화성은 고르면 바로 행정구역을 보여 준다.
-  const on=!favoritesOnly && guGroups.has(selected) && (isMinistryArea(selected) || typeInputs.some(input=>input.checked));
+  // 충북 시·군은 학교 필터를 켰을 때, 청주·세종·화성은 고르면 바로 행정구역을 보여 준다.
+  const on=!favoritesOnly && guGroups.has(selected) && (isMinistryArea(selected) || selected==='청주시' || typeInputs.some(input=>input.checked));
   if(!on && !favoritesOnly) selectedGu='';
   const shown=on?selected:'';
   // When the parts first appear, lift each one briefly so it reads as something to press.
@@ -242,6 +242,9 @@ function syncGu(){
 }
 function toggleGu(name){
   selectedGu=selectedGu===name?'':name;
+  // 청주에서 기관 카드만 보이는 상태로 구를 누르면, 다른 시·군처럼 그 구의 공립 중·고등학교를 보여 준다.
+  if(selectedGu && !isMinistryArea(selected) && !typeInputs.some(input=>input.checked))
+    for(const input of typeInputs) input.checked=input.value==='publicMiddle' || input.value==='publicHigh';
   const what=isMinistryArea(selected)?'':' 학교 보기';
   $('announce').textContent=selectedGu?selected+' '+selectedGu+what:selected+' 전체'+(what||' 보기');
   updateFilters();
