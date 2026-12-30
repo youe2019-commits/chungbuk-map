@@ -102,8 +102,9 @@ world.insertBefore(neighbourLayer,$('districts'));
 const neighbourLabels=[];
 const neighbourData=typeof neighbours==='object'?neighbours:[];
 // 서울·과천·세종은 누르면 그곳에 있는 행정부처를 학교처럼 점과 카드로 보여 준다.
-// 세종·화성은 누르면 행정구역(세종 읍·면·동, 화성 4개 구)도 나눠 보여 준다.
-const ministryAreaNames=['서울특별시','과천시','세종특별자치시','화성시'];
+// 세종과 경기 화성·평택·오산·용인은 누르면 행정구역도 나눠 보여 준다.
+const nearbyCityNames=['화성시','평택시','오산시','용인시'];
+const ministryAreaNames=['서울특별시','과천시','세종특별자치시',...nearbyCityNames];
 const ministryAreaPaths={};
 for(const {name,path} of neighbourData){
   const ministry=ministryAreaNames.includes(name);
@@ -126,8 +127,7 @@ const cityData=typeof gyeonggiCities==='object'
   : [];
 const gwacheon=cityData.find(city=>city.name==='과천시');
 if(gwacheon) ministryAreaPaths['과천시']=gwacheon.path;
-const hwaseong=cityData.find(city=>city.name==='화성시');
-if(hwaseong) ministryAreaPaths['화성시']=hwaseong.path;
+for(const city of cityData) if(nearbyCityNames.includes(city.name)) ministryAreaPaths[city.name]=city.path;
 // 세 지역은 회색을 유지하되 지형 음영을 입힌다(전국 지형 지도에서 음영만 뽑은 이미지).
 const areaTerrain={'서울특별시':['area-seoul.webp',-299,-327,249,206],'과천시':['area-gwacheon.webp',-185,-156,56,55],'세종특별자치시':['area-sejong.webp',-89,378,170,242]};
 const areaShade=element(neighbourLayer,'g',{class:'area-terrain','pointer-events':'none'});
@@ -155,15 +155,15 @@ const cityLayer=element(neighbourLayer,'g',{class:'neighbour-cities','pointer-ev
 const cityLabels=[];
 for(const {name,path} of cityData) element(cityLayer,'path',name==='과천시'
   ?{d:path,class:'ministry-town','data-ministry-area':'서울특별시','pointer-events':'all',role:'button',tabindex:0,'aria-label':'서울·과천 · 행정부처 보기'}
-  :name==='화성시'
-  ?{d:path,class:'ministry-town','data-ministry-area':'화성시','pointer-events':'all',role:'button',tabindex:0,'aria-label':'화성시 · 4개 구 보기'}
+  :nearbyCityNames.includes(name)
+  ?{d:path,class:'ministry-town','data-ministry-area':name,'pointer-events':'all',role:'button',tabindex:0,'aria-label':name+' · 행정구역 보기'}
   :{d:path});
 // 세종·화성을 고르면 회색 지역 이름은 숨기고 그 안의 행정구역 이름을 보여 준다.
 const areaNameLabels=new Map();
 for(const {name,label:[x,y]} of cityData){
   const text=element(cityLayer,'text',{x,y,class:'city-name','text-anchor':'middle','dominant-baseline':'central'});
   text.textContent=name;cityLabels.push(text);
-  if(name==='화성시') areaNameLabels.set(name,text);
+  if(nearbyCityNames.includes(name)) areaNameLabels.set(name,text);
 }
 neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLabels.set(name,neighbourLabels[i])});
 neighbourLayer.append(neighbourNames);
@@ -189,7 +189,8 @@ for(const [region,parts] of Object.entries(guData)){
   const names=element(group,'g',{'pointer-events':'none'});
   for(const {name,label:[x,y]} of parts){
     const text=element(names,'text',{x,y,class:'gu-label','text-anchor':'middle','dominant-baseline':'central'});
-    text.classList.toggle('dong-label',name.endsWith('동'));
+    // 읍·면과 동이 섞인 곳만 동 이름을 확대했을 때 보여 준다(오산처럼 동만 있는 곳은 늘 보임).
+    text.classList.toggle('dong-label',name.endsWith('동') && parts.some(part=>!part.name.endsWith('동')));
     text.textContent=name;guLabels.push(text);
   }
   guGroups.set(region,group);guPaths.set(region,paths);

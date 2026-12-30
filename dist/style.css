@@ -635,3 +635,6 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
   .controls .school-search { width:154px; }
   .density-legend:not(.compact) { bottom:62px; }
 }
+
+/* 경기 시 경계선: 인구밀도 색 위에서도 시끼리 또렷하게 나뉘어 보이게 */
+.neighbour-cities path { stroke:#5f6f63; stroke-width:1.15px; stroke-opacity:.8; }
