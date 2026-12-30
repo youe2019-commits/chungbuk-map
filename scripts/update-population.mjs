@@ -1,4 +1,4 @@
-// 충북(그리고 세종·화성) 읍·면·동 인구를 행정안전부 주민등록 인구 API에서 받아 지도 데이터를 갱신한다.
+// 충북(그리고 세종·경기 화성·평택·오산·용인) 읍·면·동 인구를 행정안전부 주민등록 인구 API에서 받아 지도 데이터를 갱신한다.
 // API: 행정안전부_행정동별(통반단위) 성/연령별 주민등록 인구수 (data.go.kr 15108072)
 // GitHub Actions(.github/workflows/update-population.yml)에서 매달 실행. 인증키는 DATA_GO_KR_KEY 비밀값.
 // 행정동이 하나라도 맞지 않거나 숫자가 이상하면 지도 데이터는 그대로 두고 보고서만 남긴다.
@@ -13,7 +13,7 @@ const REGION_STATS = 'dist/region-stats.js';
 // 지역 비교(수도권 ↔ 충북)에 쓰는 시·도
 const CAPITAL = [['서울', '1100000000'], ['인천', '2800000000'], ['경기', '4100000000']];
 const REPORT = 'scripts/population-update-log.md';
-// 충북 밖에서 누를 수 있는 세종·화성의 읍·면·동 인구(인구밀도 색). 문제가 있으면 이 파일만 그대로 둔다.
+// 충북 밖에서 누를 수 있는 세종·경기 다섯 도시의 읍·면·동 인구(인구밀도 색). 문제가 있으면 이 파일만 그대로 둔다.
 const NEARBY = 'dist/nearby-areas.js';
 
 const key = process.env.DATA_GO_KR_KEY;
@@ -285,7 +285,7 @@ if (!capitalOk) {
   note('수도권 인구를 받지 못했습니다. 지역 비교의 수도권 탭은 예전 숫자를 씁니다.');
   delete regionCompare.capital;
 }
-// ── 세종·화성 읍·면·동 인구 ──
+// ── 세종·경기 읍·면·동 인구 ──
 let nearbyChanged = false;
 const nearbyLines = [];
 if (fs.existsSync(NEARBY)) {
@@ -299,7 +299,7 @@ if (fs.existsSync(NEARBY)) {
       try {
         for (const i of await fetchAll(sgg, month, '3', true)) if (i[fields.code]) got.set(String(i[fields.code]), i);
       } catch (error) {
-        note(`세종·화성 ${sgg} 호출 오류: ${error.message}`);
+        note(`세종·경기 ${sgg} 호출 오류: ${error.message}`);
       }
     }
     const lost = nearRows.filter((r) => !got.has(r.code));
@@ -310,17 +310,22 @@ if (fs.existsSync(NEARBY)) {
       if (r.people > 0 && Math.abs(people - r.people) > 500 && Math.abs(people - r.people) / r.people > 0.3) nearJumps.push(`${r.name}: ${r.people} → ${people}`);
       return {...r, people};
     });
-    if (lost.length || nearJumps.length || next.some((r) => !Number.isFinite(r.people) || r.people < 0)) {
-      note(`세종·화성 인구는 그대로 둡니다. 자료에 없는 행정동 ${lost.length}곳${lost.length ? ' (' + lost.map((r) => `${r.name} ${r.code}`).join(', ') + ')' : ''}, 30% 넘게 바뀐 곳 ${nearJumps.length}곳${nearJumps.length ? ' (' + nearJumps.join(', ') + ')' : ''}`);
-      nearbyLines.push('- 세종·화성 읍·면·동 인구: 확인이 필요해 그대로 둠(아래 기록 참고)');
+    // 몇 곳만 빠졌으면(새로 생긴 행정동 등) 그곳만 회색으로 두고 나머지는 갱신한다. 많이 빠지면 모두 그대로 둔다.
+    const known = new Set(nearRows.map((r) => r.code));
+    const extra = [...got.entries()].filter(([code]) => !known.has(code) && !/0{5}$/.test(code));
+    if (lost.length) note(`세종·경기 자료에 없는 행정동 ${lost.length}곳: ${lost.map((r) => `${r.name} ${r.code}`).join(', ')}${extra.length ? ` / 자료에만 있는 코드: ${extra.map(([code, i]) => `${code}${i.admmNm || i.stdgNm || i.dongNm ? ' ' + (i.admmNm || i.stdgNm || i.dongNm) : ''}`).join(', ')}` : ''}`);
+    if (lost.length > Math.max(3, nearRows.length * 0.1) || nearJumps.length || next.some((r) => r.people != null && (!Number.isFinite(r.people) || r.people < 0))) {
+      note(`세종·경기 인구는 그대로 둡니다. 자료에 없는 행정동 ${lost.length}곳${lost.length ? ' (' + lost.map((r) => `${r.name} ${r.code}`).join(', ') + ')' : ''}, 30% 넘게 바뀐 곳 ${nearJumps.length}곳${nearJumps.length ? ' (' + nearJumps.join(', ') + ')' : ''}`);
+      nearbyLines.push('- 세종·경기 읍·면·동 인구: 확인이 필요해 그대로 둠(아래 기록 참고)');
     } else {
       const out = nearbySrc.replace(nm[1], () => JSON.stringify(next)).replace(nmm[0], `const nearbyPopulationMonth='${label(month)}';`);
       if (out !== nearbySrc) {
         fs.writeFileSync(NEARBY, out);
         nearbyChanged = true;
       }
-      const sum = (region) => next.filter((r) => r.region === region).reduce((s, r) => s + r.people, 0).toLocaleString('ko-KR');
-      nearbyLines.push(`- 세종·화성 읍·면·동 인구: ${label(month)} ${nearbyChanged ? '갱신' : '그대로'} (세종 ${sum('세종특별자치시')}명, 화성 ${sum('화성시')}명)`);
+      const sum = (region) => next.filter((r) => r.region === region).reduce((s, r) => s + (r.people || 0), 0).toLocaleString('ko-KR');
+      const regions = [...new Set(next.map((r) => r.region))];
+      nearbyLines.push(`- 세종·경기 읍·면·동 인구: ${label(month)} ${nearbyChanged ? '갱신' : '그대로'} (${regions.map((r) => `${r.replace('특별자치시', '')} ${sum(r)}명`).join(', ')})${lost.length ? `, 자료에 없는 ${lost.length}곳은 회색` : ''}`);
     }
   }
 }
@@ -333,7 +338,7 @@ if (label(month) === currentMonth && totalBefore === totalAfter) {
   if (!regionChanged && !nearbyChanged) finish('변경 없음', [`- 이미 ${currentMonth} 자료입니다.`, ...nearbyLines]);
   const version = stamp.replace(/-/g, '').replace(' ', '-').replace(':', '');
   fs.writeFileSync(INDEX, fs.readFileSync(INDEX, 'utf8').replace(/\?v=\d{8}-\d{4}/g, `?v=${version}`));
-  finish('갱신', [`- 충북 인구밀도는 이미 ${currentMonth} 자료라 그대로 두고, ${regionChanged ? '지역 비교 자료(region-stats.js)' : ''}${regionChanged && nearbyChanged ? '와 ' : ''}${nearbyChanged ? '세종·화성 인구(nearby-areas.js)' : ''}만 새로 썼습니다.`, ...nearbyLines]);
+  finish('갱신', [`- 충북 인구밀도는 이미 ${currentMonth} 자료라 그대로 두고, ${regionChanged ? '지역 비교 자료(region-stats.js)' : ''}${regionChanged && nearbyChanged ? '와 ' : ''}${nearbyChanged ? '세종·경기 인구(nearby-areas.js)' : ''}만 새로 썼습니다.`, ...nearbyLines]);
 }
 
 // ── 파일 쓰기 ──
