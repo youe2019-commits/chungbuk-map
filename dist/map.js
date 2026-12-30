@@ -257,6 +257,8 @@ const nationBounds=(()=>{
   return [x0,y0,x1,y1];
 })();
 let zMin=1;
+// 직접 확대는 지역을 골랐을 때의 배율(최대 8배)보다 조금 더(10배) 할 수 있다.
+const zMax=10;
 const compact=matchMedia('(max-width:720px), (max-height:540px)');
 // Anchors use the same Web Mercator extent as the administrative boundary paths.
 const schoolTypes={
@@ -1291,7 +1293,7 @@ function draw(){
   }
   const unit=[.2,.5,1,2,5,10,20,50,100].filter(v=>v*km*k<85).pop()||.1;
   $('scale-text').textContent=unit<1?(unit*1000)+' m':unit+' km';$('scale-line').style.width=(unit*km*k)+'px';
-  $('minus').disabled=z<=zMin+.0001;$('plus').disabled=z>=7.999;
+  $('minus').disabled=z<=zMin+.0001;$('plus').disabled=z>=zMax-.001;
 }
 function fittedZoom([[l,t],[r,b]]){
   const fitFraction=selected==='청주시' ? 0.68 : 0.78;
@@ -1520,7 +1522,7 @@ function restoreEntry(state){
   const view=state?.chungbukMap;
   if(view && (view.region==='' || paths.has(view.region) || isMinistryArea(view.region)) &&
      Array.isArray(view.center) && view.center.length===2 && view.center.every(Number.isFinite) &&
-     Number.isFinite(view.zoom) && view.zoom>=zMin-.001 && view.zoom<=8){
+     Number.isFinite(view.zoom) && view.zoom>=zMin-.001 && view.zoom<=zMax){
     renderSelection(view.region,view);
     if(!view.region && view.national && nationalEnabled){
       setNational(true);
@@ -1548,7 +1550,7 @@ window.addEventListener('popstate',event=>{
   restoreEntry(event.state);
 });
 function zoom(factor,p=origin,q=p){
-  const old=z;z=Math.min(8,Math.max(zMin,z*factor));
+  const old=z;z=Math.min(zMax,Math.max(zMin,z*factor));
   center[0]+=(p[0]-origin[0])/(base*old)-(q[0]-origin[0])/(base*z);
   center[1]+=(p[1]-origin[1])/(base*old)-(q[1]-origin[1])/(base*z);draw();
 }
