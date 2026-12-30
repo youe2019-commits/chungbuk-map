@@ -102,8 +102,8 @@ world.insertBefore(neighbourLayer,$('districts'));
 const neighbourLabels=[];
 const neighbourData=typeof neighbours==='object'?neighbours:[];
 // 서울·과천·세종은 누르면 그곳에 있는 행정부처를 학교처럼 점과 카드로 보여 준다.
-// 세종과 경기 화성·평택·오산·용인은 누르면 행정구역도 나눠 보여 준다.
-const nearbyCityNames=['화성시','평택시','오산시','용인시'];
+// 세종과 경기 화성·평택·오산·용인·수원·성남은 누르면 행정구역도 나눠 보여 준다(오산은 시 전체 한 조각).
+const nearbyCityNames=['화성시','평택시','오산시','용인시','수원시','성남시'];
 const ministryAreaNames=['서울특별시','과천시','세종특별자치시',...nearbyCityNames];
 const ministryAreaPaths={};
 for(const {name,path} of neighbourData){
@@ -242,6 +242,8 @@ function syncGu(){
   for(const [name,label] of areaNameLabels) label.classList.toggle('muted',on && name===shown);
 }
 function toggleGu(name){
+  // 오산처럼 시 전체가 한 조각이면 눌러도 고를 것이 없다(떠오르는 모습만 보여 줌).
+  if(guPaths.get(selected)?.size===1) return;
   selectedGu=selectedGu===name?'':name;
   // 청주에서 기관 카드만 보이는 상태로 구를 누르면, 다른 시·군처럼 그 구의 공립 중·고등학교를 보여 준다.
   if(selectedGu && !isMinistryArea(selected) && !typeInputs.some(input=>input.checked))
