@@ -850,9 +850,12 @@ function showOffice(office){
   $('office-description').textContent=office.description;
   // The three institutions in 청주 show how local autonomy works and their own organisation chart.
   const orgTemplate=document.getElementById('org-'+office.name);
-  $('office-org').hidden=!orgTemplate;
+  // 교육부 조직도도 다른 기관처럼 카드 안의 '조직도 보기'에서 펼친다(전국 지도용 창의 내용을 그대로 옮겨 씀).
+  const moeOrg=office.name==='교육부' && office.ministry
+    ?[...$('moe-org').querySelectorAll(':scope > .stat-date, :scope > .org-chart, :scope > .stat-links')].map(node=>node.cloneNode(true)):[];
+  $('office-org').hidden=!orgTemplate && !moeOrg.length;
   $('office-org').open=false;
-  $('office-org-body').replaceChildren(...(orgTemplate?[orgTemplate.content.cloneNode(true)]:[]));
+  $('office-org-body').replaceChildren(...(orgTemplate?[orgTemplate.content.cloneNode(true)]:moeOrg));
   $('office-extra').replaceChildren(...(orgTemplate?[$('local-autonomy').content.cloneNode(true)]:[]));
   for(const box of $('office-extra').querySelectorAll('[data-org]')) box.classList.toggle('current',box.dataset.org===office.name);
   const stats=schoolStatistics[office.name];
@@ -869,12 +872,6 @@ function showOffice(office){
   favoriteButton.dataset.office=office.name;
   if(office.schoolType) updateDetailFavorite(office.name);
   $('office-address').textContent=office.ministry?office.address:'충청북도 '+office.address;
-  if(office.name==='교육부' && office.ministry){
-    const more=document.createElement('button');
-    more.type='button';more.className='detail-open';more.textContent='교육부 조직 상세보기';
-    more.onclick=()=>$('moe-org').showModal();
-    $('office-extra').append(more);
-  }
   $('office-link').href=office.url;
   card.showModal();
 }

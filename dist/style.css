@@ -366,7 +366,7 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .autonomy-links li { font-size:13.5px; line-height:1.55; text-wrap:pretty; }
 .autonomy-links b { display:block; color:#24523d; }
 #office-org { margin:8px 0 12px; }
-#office-org summary { cursor:pointer; min-height:40px; display:flex; align-items:center; padding:0 12px; border:1px solid #aabdab; border-radius:8px; background:#f8fbf5; color:#275641; font-size:14px; font-weight:650; }
+#office-org > summary { cursor:pointer; min-height:40px; display:flex; align-items:center; padding:0 12px; border:1px solid #aabdab; border-radius:8px; background:#f8fbf5; color:#275641; font-size:14px; font-weight:650; }
 #office-org .org-chart { margin:12px 0 6px; }
 #office-org .org-grid li strong { font-size:13.5px; }
 #office-org .org-grid li span { font-size:12px; line-height:1.45; }
@@ -608,3 +608,10 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 /* 세종·화성 읍·면·동 인구밀도는 인구밀도 지도에서만 보이고, 고르면 회색 지역 이름을 숨긴다. */
 #map:not(.density-mode) .nearby-density { display:none; }
 .neighbour-label.muted, .neighbour-cities .city-name.muted { opacity:0; transition:opacity .45s ease; }
+
+/* 교육부 조직도를 부처 카드 안 '조직도 보기'에서 펼칠 때도 전국 지도용 창과 같은 모양으로 */
+#office-org .org-head summary { cursor:pointer; }
+#office-org .org-head p { color:white; margin:.65em 0 0; font-size:13px; line-height:1.7; }
+#office-org .org-head a { color:inherit; }
+#office-org .org-sub a { display:inline-block; max-width:100%; padding:3px 0; color:#245b49; text-underline-offset:3px; }
+#office-org-body > .stat-date { margin:10px 0 0; }
