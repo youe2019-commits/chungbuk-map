@@ -302,16 +302,19 @@ if (fs.existsSync(NEARBY)) {
         note(`세종·경기 ${sgg} 호출 오류: ${error.message}`);
       }
     }
-    const lost = nearRows.filter((r) => !got.has(r.code));
+    // 경계 자료보다 나중에 나뉜 행정동(예: 평택 고덕동 → 고덕1·2동)은 줄의 merge 코드들을 더해 쓴다.
+    const partsOf = (r) => r.merge || [r.code];
+    const lost = nearRows.filter((r) => !partsOf(r).some((code) => got.has(code)));
     const nearJumps = [];
     const next = nearRows.map((r) => {
-      if (!got.has(r.code)) return r;
-      const people = toNumber(got.get(r.code)[fields.total]);
+      const found = partsOf(r).filter((code) => got.has(code));
+      if (!found.length) return r;
+      const people = found.reduce((sum, code) => sum + toNumber(got.get(code)[fields.total]), 0);
       if (r.people > 0 && Math.abs(people - r.people) > 500 && Math.abs(people - r.people) / r.people > 0.3) nearJumps.push(`${r.name}: ${r.people} → ${people}`);
       return {...r, people};
     });
     // 몇 곳만 빠졌으면(새로 생긴 행정동 등) 그곳만 회색으로 두고 나머지는 갱신한다. 많이 빠지면 모두 그대로 둔다.
-    const known = new Set(nearRows.map((r) => r.code));
+    const known = new Set(nearRows.flatMap(partsOf));
     const extra = [...got.entries()].filter(([code]) => !known.has(code) && !/0{5}$/.test(code));
     if (lost.length) note(`세종·경기 자료에 없는 행정동 ${lost.length}곳: ${lost.map((r) => `${r.name} ${r.code}`).join(', ')}${extra.length ? ` / 자료에만 있는 코드: ${extra.map(([code, i]) => `${code}${i.admmNm || i.stdgNm || i.dongNm ? ' ' + (i.admmNm || i.stdgNm || i.dongNm) : ''}`).join(', ')}` : ''}`);
     if (lost.length > Math.max(3, nearRows.length * 0.1) || nearJumps.length || next.some((r) => r.people != null && (!Number.isFinite(r.people) || r.people < 0))) {
