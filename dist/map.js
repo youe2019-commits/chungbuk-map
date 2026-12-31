@@ -166,9 +166,17 @@ for(const {name,label:[x,y]} of cityData){
   if(nearbyCityNames.includes(name)) areaNameLabels.set(name,text);
 }
 neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLabels.set(name,neighbourLabels[i])});
-// 도·광역시 경계: 모든 시·도 둘레를 같은 굵은 선으로 한 번 더 그린다(충북 바깥 테두리도 이 선).
+// 도·광역시 경계: 다른 시·도는 가는 선, 경기·세종 둘레와 충북 바깥 테두리만 굵은 선으로 그린다.
 const provinceLines=element(neighbourLayer,'g',{class:'province-lines','pointer-events':'none'});
-for(const {path} of neighbourData) element(provinceLines,'path',{d:path});
+const majorProvinces=['경기도','세종특별자치시'];
+for(const {name,path} of [...neighbourData].sort((a,b)=>majorProvinces.includes(a.name)-majorProvinces.includes(b.name)))
+  element(provinceLines,'path',{d:path,class:majorProvinces.includes(name)?'major':''});
+// 충북 바깥 테두리: 시·군 경계를 굵게 그리되 충북 안쪽은 가려 바깥쪽 절반만 보이게 한다(안쪽 시·군 선은 그대로 가늘게).
+const chungbukShape=regions.map(region=>region.path).join('');
+const edgeMask=element(neighbourLayer,'mask',{id:'chungbuk-outside',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
+element(edgeMask,'rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#fff'});
+element(edgeMask,'path',{d:chungbukShape,fill:'#000'});
+element(provinceLines,'path',{d:chungbukShape,class:'chungbuk-edge',mask:'url(#chungbuk-outside)'});
 neighbourLayer.append(neighbourNames);
 // Sub-areas (청주 4개 구, 진천·음성·보은 읍·면) appear over the district once school cards are shown there.
 const guLayer=document.createElementNS(ns,'g');guLayer.id='gu-layer';

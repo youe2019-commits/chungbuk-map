@@ -654,3 +654,7 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .area-outline:not(.active) { stroke:none; }
 .province-lines path { fill:none; stroke:#34423a; stroke-width:1.6px; stroke-opacity:.85; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
 .district, .neighbour-cities path { stroke:#2f3b35; stroke-width:1.2px; stroke-opacity:.82; }
+/* 경기·세종·충북만 굵은 도 경계, 나머지 시·도 경계는 가는 선 */
+.province-lines path { stroke-width:.75px; stroke-opacity:.55; }
+.province-lines path.major { stroke-width:1.6px; stroke-opacity:.85; }
+.province-lines .chungbuk-edge { stroke-width:3.2px; stroke-opacity:.85; }
