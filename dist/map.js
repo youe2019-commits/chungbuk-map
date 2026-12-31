@@ -129,7 +129,8 @@ const gwacheon=cityData.find(city=>city.name==='과천시');
 if(gwacheon) ministryAreaPaths['과천시']=gwacheon.path;
 for(const city of cityData) if(nearbyCityNames.includes(city.name)) ministryAreaPaths[city.name]=city.path;
 // 세 지역은 회색을 유지하되 지형 음영을 입힌다(전국 지형 지도에서 음영만 뽑은 이미지).
-const areaTerrain={'서울특별시':['area-seoul.webp',-299,-327,249,206],'과천시':['area-gwacheon.webp',-185,-156,56,55],'세종특별자치시':['area-sejong.webp',-89,378,170,242]};
+// 서울·과천은 다른 회색 지역처럼 평면으로 두고, 세종만 음영을 입힌다.
+const areaTerrain={'세종특별자치시':['area-sejong.webp',-89,378,170,242]};
 const areaShade=element(neighbourLayer,'g',{class:'area-terrain','pointer-events':'none'});
 for(const [name,[href,x,y,width,height]] of Object.entries(areaTerrain)){
   if(!ministryAreaPaths[name])continue;
@@ -175,8 +176,15 @@ const majorMask=element(neighbourLayer,'mask',{id:'away-from-chungbuk',maskUnits
 element(majorMask,'rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#fff'});
 element(majorMask,'path',{d:chungbukShape,fill:'#000',stroke:'#000','stroke-width':'5px','vector-effect':'non-scaling-stroke','stroke-linejoin':'round'});
 const majorLines=element(provinceLines,'g',{mask:'url(#away-from-chungbuk)'});
-for(const {name,path} of neighbourData)
-  element(majorProvinces.includes(name)?majorLines:provinceLines,'path',{d:path,class:majorProvinces.includes(name)?'major':''});
+// 경기는 서울보다 남쪽만 굵게, 북부는 다른 시·도처럼 가는 선으로 그린다.
+const southOnly=element(neighbourLayer,'clipPath',{id:'gyeonggi-south',clipPathUnits:'userSpaceOnUse'});
+// 서울 남쪽 끝보다 아래만 굵게 해서 서울 둘레는 다른 시·도처럼 가는 선으로 둔다.
+const seoulBottom=Math.max(...(ministryAreaPaths['서울특별시']||'').match(/-?\d+(?:\.\d+)?/g).map(Number).filter((_,i)=>i%2));
+element(southOnly,'rect',{x:-6000,y:seoulBottom,width:12000,height:12000});
+for(const {name,path} of neighbourData){
+  if(!majorProvinces.includes(name) || name==='경기도') element(provinceLines,'path',{d:path});
+  if(majorProvinces.includes(name)) element(majorLines,'path',{d:path,class:'major',...(name==='경기도'?{'clip-path':'url(#gyeonggi-south)'}:{})});
+}
 provinceLines.append(majorLines);
 // 충북 바깥 테두리: 시·군 경계를 굵게 그리되 충북 안쪽은 가려 바깥쪽 절반만 보이게 한다(안쪽 시·군 선은 그대로 가늘게).
 const edgeMask=element(neighbourLayer,'mask',{id:'chungbuk-outside',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
