@@ -701,3 +701,8 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .dong-lines .dong-name { font-weight:650; fill:#24503b; }
 /* 맨 윗줄(충북 지도 이름·찜한 학교·필기)은 지금 숨김: index.html의 <header hidden>. 다시 보이려면 hidden만 지움 */
 header[hidden] { display:none; }
+/* 서울·인천 아래 서쪽 7개 시(부천·광명·시흥·안산·안양·군포·의왕): 가는 경계선만, 누르면 이름이 잠깐 보임 */
+.neighbour-cities path.quiet-city { fill:transparent; cursor:pointer; }
+.neighbour-cities .quiet-name { opacity:0; transition:opacity .4s ease; }
+.neighbour-cities .quiet-name.flash { opacity:1; }
+.neighbour-cities.far .quiet-name.flash { display:inline; }

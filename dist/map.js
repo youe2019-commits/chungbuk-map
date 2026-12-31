@@ -166,6 +166,21 @@ for(const {name,label:[x,y]} of cityData){
   text.textContent=name;cityLabels.push(text);
   if(nearbyCityNames.includes(name)) areaNameLabels.set(name,text);
 }
+// 서울·인천 아래 서쪽 7개 시: 경계선만 긋고 이름은 숨긴다. 누르면 그 시 이름이 잠깐 보였다가 사라진다.
+const quietCityNames=['부천시','광명시','시흥시','안산시','안양시','군포시','의왕시'];
+const quietLabels=[];
+for(const {name,path,label:[x,y]} of (typeof gyeonggiCities==='object'?gyeonggiCities:[]).filter(city=>quietCityNames.includes(city.name))){
+  element(cityLayer,'path',{d:path,class:'quiet-city','data-quiet-city':name,'pointer-events':'all'});
+  const text=element(cityLayer,'text',{x,y,class:'city-name quiet-name','data-quiet-name':name,'text-anchor':'middle','dominant-baseline':'central'});
+  text.textContent=name;quietLabels.push(text);
+}
+function flashCityName(name){
+  const text=quietLabels.find(label=>label.dataset.quietName===name);
+  if(!text) return;
+  clearTimeout(text.flashTimer);
+  text.classList.add('flash');
+  text.flashTimer=setTimeout(()=>text.classList.remove('flash'),2000);
+}
 neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLabels.set(name,neighbourLabels[i])});
 // 도·광역시 경계: 다른 시·도는 가는 선, 경기·세종 둘레와 충북 바깥 테두리만 굵은 선으로 그린다.
 const provinceLines=element(neighbourLayer,'g',{class:'province-lines','pointer-events':'none'});
@@ -1537,7 +1552,7 @@ function draw(){
   }
   guLayer.classList.toggle('show-dong-names',guGroups.has(selected) && z>=1.4*fittedZoom(areaBounds(selected)));
   cityLayer.classList.toggle('far',z<.7*homeZ);
-  for(const text of cityLabels){text.style.fontSize=(Math.max(10,Math.min(13,10.5+1.5*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.2/k)+'px'}
+  for(const text of [...cityLabels,...quietLabels]){text.style.fontSize=(Math.max(10,Math.min(13,10.5+1.5*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.2/k)+'px'}
   for(const text of neighbourLabels){text.style.fontSize=(Math.max(10,Math.min(15,11+2*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.4/k)+'px'}
   drawTolls(k);
   drawRoadNumbers(k);
@@ -1856,7 +1871,7 @@ gestureArea.addEventListener('pointerdown',e=>{
   tapTarget=null;
   if(!touches.size){
     start=position;
-    tapTarget=e.target.closest('[data-office],[data-gu],[data-region],[data-ministry-area],[data-neighbour]');
+    tapTarget=e.target.closest('[data-office],[data-gu],[data-region],[data-ministry-area],[data-quiet-city],[data-neighbour]');
     if(tapTarget?.matches('.school-marker')){
       const card=tapTarget;
       card.classList.remove('heart-in','heart-out');
@@ -1914,12 +1929,14 @@ gestureArea.addEventListener('lostpointercapture',e=>{
 // Commit selection on click so a newly revealed label cannot receive the same tap.
 // Keyboard and assistive-technology activations have no preceding pointer gesture.
 gestureArea.addEventListener('click',e=>{
-  const target=e.detail===0 && !e.pointerType?e.target.closest('.office-marker,[data-gu],[data-region],[data-ministry-area],[data-neighbour]'):pendingMapTap;
+  const target=e.detail===0 && !e.pointerType?e.target.closest('.office-marker,[data-gu],[data-region],[data-ministry-area],[data-quiet-city],[data-neighbour]'):pendingMapTap;
   pendingMapTap=null;
   if(target?.dataset.office)showOffice(offices.find(office=>office.name===target.dataset.office));
   // A district (구) of Cheongju: show only its schools; pressing it again shows all of Cheongju.
   else if(target?.dataset.gu)toggleGu(target.dataset.gu);
   // 서울·과천·세종: 그곳의 행정부처 보기, 다시 누르면 충북 전체 보기.
+  // 서울·인천 아래 서쪽 7개 시: 이름만 잠깐 보여 준다(고른 지역은 그대로).
+  else if(target?.dataset.quietCity)flashCityName(target.dataset.quietCity);
   else if(target?.dataset.ministryArea)choose(target.dataset.ministryArea===selected?'':target.dataset.ministryArea);
   // Clicking the already selected district again returns to the whole-province view.
   else if(target?.dataset.region===selected){
