@@ -181,6 +181,11 @@ neighbourLayer.append(neighbourNames);
 // Sub-areas (청주 4개 구, 진천·음성·보은 읍·면) appear over the district once school cards are shown there.
 const guLayer=document.createElementNS(ns,'g');guLayer.id='gu-layer';
 world.insertBefore(guLayer,$('labels'));
+// 경기–충북 주요 고속도로(회색 길). 눌러도 반응하지 않고, 톨게이트는 나중에 고속도로를 켰을 때 보여 줄 예정.
+const expresswayLayer=element(world,'g',{id:'expressway-layer','pointer-events':'none','aria-hidden':'true'});
+world.insertBefore(expresswayLayer,guLayer);
+for(const {ref,name,path} of typeof expressways==='object'?expressways:[])
+  element(expresswayLayer,'path',{d:path,class:'expressway','data-ref':ref,'data-name':name});
 const guData=typeof subdivisions==='object'?subdivisions:{};
 const guGroups=new Map(), guPaths=new Map(), guLabels=[];
 for(const [region,parts] of Object.entries(guData)){

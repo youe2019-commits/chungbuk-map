@@ -660,3 +660,5 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .province-lines .chungbuk-edge { stroke-width:3.2px; stroke-opacity:.85; }
 /* 충북 바깥 테두리를 경기 둘레와 같은 두께로(바깥쪽 1px + 안쪽 시·군 선 절반) */
 .province-lines .chungbuk-edge { stroke-width:2px; }
+/* 경기–충북 주요 고속도로: 회색 길 */
+.expressway { fill:none; stroke:#80867f; stroke-width:2.2px; stroke-opacity:.85; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
