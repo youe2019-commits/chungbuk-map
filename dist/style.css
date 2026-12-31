@@ -658,3 +658,5 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .province-lines path { stroke-width:.75px; stroke-opacity:.55; }
 .province-lines path.major { stroke-width:1.6px; stroke-opacity:.85; }
 .province-lines .chungbuk-edge { stroke-width:3.2px; stroke-opacity:.85; }
+/* 충북 바깥 테두리를 경기 둘레와 같은 두께로(바깥쪽 1px + 안쪽 시·군 선 절반) */
+.province-lines .chungbuk-edge { stroke-width:2px; }
