@@ -662,3 +662,18 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .province-lines .chungbuk-edge { stroke-width:2px; }
 /* 경기–충북 주요 고속도로: 회색 길 */
 .expressway { fill:none; stroke:#80867f; stroke-width:2.2px; stroke-opacity:.85; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+/* '고속도로' 버튼: 켜면 고속도로가 진해지고 톨게이트(나들목 IC)가 보임 */
+.map-mode:not(.school-filter) .expressway-toggle { width:60px; margin-left:4px; }
+.expressway-toggle input:checked + span { background:#56605a; color:#fff; }
+#map.expressways-on .expressway { stroke:#4d5650; stroke-width:3px; stroke-opacity:.95; }
+.tollgates[hidden] { display:none; }
+.toll circle { fill:#fff; stroke:#3e4741; }
+.toll.hipass circle { fill:#dfe3de; }
+.toll text { font-weight:650; fill:#333d37; paint-order:stroke; stroke:#f6f7f2; stroke-linejoin:round; letter-spacing:-.4px; }
+.map-mode:not(.school-filter) .expressway-toggle { width:66px; }
+.expressway-toggle span { white-space:nowrap; padding:0 6px; }
+/* 좁은 화면: '고속도로' 버튼은 인구밀도·지형 아래 줄에 둬서 왼쪽 학교 필터와 겹치지 않게 */
+@media(max-width:720px){
+ .map-mode.basemap-switch { display:grid; grid-template-columns:auto auto; }
+ .map-mode:not(.school-filter) .expressway-toggle { grid-column:1 / -1; justify-self:end; width:66px; height:34px; margin:2px 0 0; }
+}

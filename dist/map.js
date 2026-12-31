@@ -186,6 +186,45 @@ const expresswayLayer=element(world,'g',{id:'expressway-layer','pointer-events':
 world.insertBefore(expresswayLayer,guLayer);
 for(const {ref,name,path} of typeof expressways==='object'?expressways:[])
   element(expresswayLayer,'path',{d:path,class:'expressway','data-ref':ref,'data-name':name});
+// 톨게이트(나들목 IC): '고속도로' 버튼을 켰을 때만 점과 이름으로 보여 준다.
+const tollLayer=element(expresswayLayer,'g',{class:'tollgates',hidden:''});
+const tollMarks=(typeof tollgates==='object'?tollgates:[]).map(({name,x,y,hipass})=>{
+  const group=element(tollLayer,'g',{class:'toll'+(hipass?' hipass':'')});
+  const dot=element(group,'circle',{cx:x,cy:y});
+  const text=element(group,'text',{x,y,'dominant-baseline':'central'});
+  text.textContent=name+(hipass?'(하이패스)':'');
+  return {x,y,dot,text,name};
+});
+let showExpressways=false;
+$('show-expressways').addEventListener('change',event=>{
+  showExpressways=event.target.checked;
+  map.classList.toggle('expressways-on',showExpressways);
+  tollLayer.toggleAttribute('hidden',!showExpressways);
+  $('announce').textContent=showExpressways?'고속도로 톨게이트 보기':'고속도로 톨게이트 숨기기';
+  draw();
+});
+// 톨게이트 점과 이름은 화면에서 늘 같은 크기로 두고, 이름이 겹치면 뒤의 것을 숨긴다.
+function drawTolls(k){
+  if(!showExpressways) return;
+  const size=Math.max(10,Math.min(13,10+1.5*Math.log2(z)));
+  // 좁은 화면의 처음 배율에서는 점만, 넓은 화면이거나 조금 확대하면 이름도 보여 준다.
+  const namesOn=vw>=900 || z>=1.6*homeZ;
+  // 시·군·읍·면 이름과 겹치는 톨게이트 이름은 숨긴다.
+  const mapBox=map.getBoundingClientRect();
+  const shown=namesOn?[...labels.values(),...(cityLayer.classList.contains('far')?[]:cityLabels),...(guLayer.classList.contains('visible')?guLabels:[])]
+    .filter(label=>label.style.display!=='none').map(label=>label.getBoundingClientRect()).filter(r=>r.width)
+    .map(r=>[r.left-mapBox.left,r.top-mapBox.top,r.right-mapBox.left,r.bottom-mapBox.top]):[];
+  for(const mark of tollMarks){
+    mark.dot.setAttribute('r',3.4/k);mark.dot.style.strokeWidth=(1.5/k)+'px';
+    mark.text.setAttribute('x',mark.x+6/k);
+    mark.text.style.fontSize=(size/k)+'px';mark.text.style.strokeWidth=(2.4/k)+'px';
+    const sx=(mark.x-center[0])*k+origin[0], sy=(mark.y-center[1])*k+origin[1];
+    const box=[sx+4,sy-size*.65,sx+8+size*.95*mark.text.textContent.length,sy+size*.65];
+    const free=namesOn && !shown.some(b=>box[0]<b[2] && b[0]<box[2] && box[1]<b[3] && b[1]<box[3]);
+    mark.text.style.display=free?'':'none';
+    if(free) shown.push(box);
+  }
+}
 const guData=typeof subdivisions==='object'?subdivisions:{};
 const guGroups=new Map(), guPaths=new Map(), guLabels=[];
 for(const [region,parts] of Object.entries(guData)){
@@ -1386,6 +1425,7 @@ function draw(){
   cityLayer.classList.toggle('far',z<.7*homeZ);
   for(const text of cityLabels){text.style.fontSize=(Math.max(10,Math.min(13,10.5+1.5*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.2/k)+'px'}
   for(const text of neighbourLabels){text.style.fontSize=(Math.max(10,Math.min(15,11+2*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.4/k)+'px'}
+  drawTolls(k);
   $('zoom-range').value=z;
   $('zoom-range').setAttribute('aria-valuetext',Number(z.toFixed(2))+'배');
   if(annotationView){
