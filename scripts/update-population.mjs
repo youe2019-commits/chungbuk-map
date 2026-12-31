@@ -311,7 +311,9 @@ if (fs.existsSync(NEARBY)) {
       if (!found.length) return r;
       const people = found.reduce((sum, code) => sum + toNumber(got.get(code)[fields.total]), 0);
       if (r.people > 0 && Math.abs(people - r.people) > 500 && Math.abs(people - r.people) / r.people > 0.3) nearJumps.push(`${r.name}: ${r.people} → ${people}`);
-      return {...r, people};
+      // 구·읍·면 소개 카드의 인구 특징용: 0~9세와 60세 이상 인구도 함께 적는다.
+      const age = bands(found.map((code) => got.get(code)));
+      return {...r, people, kids: age.age0to9, seniors: age.age60plus};
     });
     // 몇 곳만 빠졌으면(새로 생긴 행정동 등) 그곳만 회색으로 두고 나머지는 갱신한다. 많이 빠지면 모두 그대로 둔다.
     const known = new Set(nearRows.flatMap(partsOf));

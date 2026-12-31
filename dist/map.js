@@ -245,7 +245,7 @@ function syncGu(){
 }
 function toggleGu(name){
   // 오산처럼 시 전체가 한 조각이면 눌러도 고를 것이 없다(떠오르는 모습만 보여 줌).
-  if(guPaths.get(selected)?.size===1) return;
+  if(guPaths.get(selected)?.size===1){ if(isMinistryArea(selected)) showArea(selected,name); return; }
   selectedGu=selectedGu===name?'':name;
   // 청주에서 기관 카드만 보이는 상태로 구를 누르면, 다른 시·군처럼 그 구의 공립 중·고등학교를 보여 준다.
   if(selectedGu && !isMinistryArea(selected) && !typeInputs.some(input=>input.checked))
@@ -253,6 +253,46 @@ function toggleGu(name){
   const what=isMinistryArea(selected)?'':' 학교 보기';
   $('announce').textContent=selectedGu?selected+' '+selectedGu+what:selected+' 전체'+(what||' 보기');
   updateFilters();
+  // 세종·경기의 구·읍·면을 누르면 그곳의 흡인 요인·인구 특징·배출 요인 카드를 띄운다.
+  if(selectedGu && isMinistryArea(selected)) showArea(selected,selectedGu);
+}
+// 세종·경기 구·읍·면 소개 카드(학교·기관 카드와 같은 창을 쓴다). 설명은 area-info.js, 숫자는 nearby-areas.js로 계산.
+function showArea(region,name){
+  const city=typeof areaInfo!=='undefined' && areaInfo[region], info=city?.areas[name];
+  const piece=subdivisions[region]?.find(part=>part.name===name);
+  if(!info || !piece) return;
+  const town=/동 지역|신도심/.test(name);
+  const rows=(typeof nearbyPopulation!=='undefined'?nearbyPopulation:[]).filter(r=>r.region===region && Number.isFinite(r.people)
+    && (subdivisions[region].length===1 || r.gu===name || r.name===name || (town && !r.gu && /동$/.test(r.name))));
+  const sum=key=>rows.reduce((total,r)=>total+(r[key]||0),0);
+  const people=sum('people'), area=pathArea(piece.path);
+  const card=$('office-card');
+  card.style.setProperty('--office-color','#2c5b69');
+  card.classList.remove('specialized-high');card.classList.add('area-card');
+  const province=region==='세종특별자치시'?'세종특별자치시':'경기도 '+region;
+  const unit=subdivisions[region].length===1?'':town?' · 동 지역':/구$/.test(name)?' · 구':/읍$/.test(name)?' · 읍':' · 면';
+  $('office-kind').textContent=province+unit;
+  $('office-title').textContent=info.title||name;
+  $('office-icon').setAttribute('href','#ic-area');
+  $('office-description').textContent=info.s;
+  const make=(tag,props={},...kids)=>{const node=Object.assign(document.createElement(tag),props);node.append(...kids);return node};
+  const numbers=[['인구',people.toLocaleString('ko-KR')+'명'],['면적',(area<10?area.toFixed(1):Math.round(area))+'㎢'],['인구밀도',Math.round(people/area).toLocaleString('ko-KR')+'명/㎢']];
+  // 나이대 자료(매달 자동 갱신)가 들어와 있으면 0~9세·60세 이상 비율도 보여 준다.
+  if(people && rows.every(r=>Number.isFinite(r.kids) && Number.isFinite(r.seniors)))
+    numbers.push(['0~9세',(sum('kids')/people*100).toFixed(1)+'%'],['60세 이상',(sum('seniors')/people*100).toFixed(1)+'%']);
+  const list=items=>make('ul',{},...items.map(text=>make('li',{textContent:text})));
+  const section=(title,hint,items)=>make('section',{className:'area-section'},make('h3',{},title,make('small',{textContent:hint})),list(items));
+  const sources=make('p',{className:'stat-date'},`인구: ${typeof nearbyPopulationMonth==='string'?nearbyPopulationMonth:''} 주민등록(매달 자동 갱신) · 면적은 지도 경계로 계산 · 설명 출처: `);
+  city.sources.forEach(([label,url],i)=>sources.append(i?' · ':'',make('a',{href:url,target:'_blank',rel:'noopener',textContent:label})));
+  $('office-extra').replaceChildren(
+    make('dl',{className:'numbers area-numbers'},...numbers.map(([label,value])=>make('div',{},make('dt',{textContent:label}),make('dd',{textContent:value})))),
+    section('흡인 요인','사람을 끌어들이는 것',info.pull),
+    section('인구 특징','',info.people),
+    section('배출 요인·문제점','사람이 떠나거나 살기 불편한 점',info.push),
+    sources);
+  $('office-org').hidden=true;$('school-stats').hidden=true;$('office-favorite').hidden=true;
+  card.querySelector('.office-contact').hidden=true;
+  card.showModal();
 }
 let selected='',z=1,base=1,origin=[0,0],center=[W/2,H/2],vw=0,vh=0;
 // 처음 화면은 충북과 함께 세종·경기 화성까지 보이도록 맞춘다(homeView).
@@ -851,6 +891,7 @@ function showOffice(office){
   const card=$('office-card');
   card.style.setProperty('--office-color',markerColor(office));
   card.classList.toggle('specialized-high',Boolean(office.specialLabel));
+  card.classList.remove('area-card');card.querySelector('.office-contact').hidden=false;
   $('office-kind').textContent=office.kindText||office.kind;
   $('office-title').textContent=office.name;
   $('office-icon').setAttribute('href','#ic-'+office.icon);
