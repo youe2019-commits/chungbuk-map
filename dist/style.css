@@ -699,3 +699,5 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 /* 평택 시내를 누르면 보이는 동 경계와 이름(누르지 않고 보기만) */
 .dong-lines path { fill:none; stroke:#1f4d3a; stroke-width:.9px; stroke-opacity:.7; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
 .dong-lines .dong-name { font-weight:650; fill:#24503b; }
+/* 맨 윗줄(충북 지도 이름·찜한 학교·필기)은 지금 숨김: index.html의 <header hidden>. 다시 보이려면 hidden만 지움 */
+header[hidden] { display:none; }
