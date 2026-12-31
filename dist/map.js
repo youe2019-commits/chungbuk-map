@@ -169,10 +169,16 @@ neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLa
 // 도·광역시 경계: 다른 시·도는 가는 선, 경기·세종 둘레와 충북 바깥 테두리만 굵은 선으로 그린다.
 const provinceLines=element(neighbourLayer,'g',{class:'province-lines','pointer-events':'none'});
 const majorProvinces=['경기도','세종특별자치시'];
-for(const {name,path} of [...neighbourData].sort((a,b)=>majorProvinces.includes(a.name)-majorProvinces.includes(b.name)))
-  element(provinceLines,'path',{d:path,class:majorProvinces.includes(name)?'major':''});
-// 충북 바깥 테두리: 시·군 경계를 굵게 그리되 충북 안쪽은 가려 바깥쪽 절반만 보이게 한다(안쪽 시·군 선은 그대로 가늘게).
 const chungbukShape=regions.map(region=>region.path).join('');
+// 경기·세종 둘레 굵은 선은 충북과 맞닿은 곳에서는 지워, 충북 테두리와 겹쳐 두꺼워지지 않게 한다.
+const majorMask=element(neighbourLayer,'mask',{id:'away-from-chungbuk',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
+element(majorMask,'rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#fff'});
+element(majorMask,'path',{d:chungbukShape,fill:'#000',stroke:'#000','stroke-width':'5px','vector-effect':'non-scaling-stroke','stroke-linejoin':'round'});
+const majorLines=element(provinceLines,'g',{mask:'url(#away-from-chungbuk)'});
+for(const {name,path} of neighbourData)
+  element(majorProvinces.includes(name)?majorLines:provinceLines,'path',{d:path,class:majorProvinces.includes(name)?'major':''});
+provinceLines.append(majorLines);
+// 충북 바깥 테두리: 시·군 경계를 굵게 그리되 충북 안쪽은 가려 바깥쪽 절반만 보이게 한다(안쪽 시·군 선은 그대로 가늘게).
 const edgeMask=element(neighbourLayer,'mask',{id:'chungbuk-outside',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
 element(edgeMask,'rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#fff'});
 element(edgeMask,'path',{d:chungbukShape,fill:'#000'});
@@ -193,6 +199,7 @@ const tollMarks=(typeof tollgates==='object'?tollgates:[]).map(({name,x,y,hipass
   const dot=element(group,'circle',{cx:x,cy:y});
   const text=element(group,'text',{x,y,'dominant-baseline':'central'});
   text.textContent=name+(hipass?'(하이패스)':'');
+  element(group,'title',{}).textContent=name+(hipass?' (하이패스 전용)':'');
   return {x,y,dot,text,name};
 });
 let showExpressways=false;
@@ -216,13 +223,18 @@ function drawTolls(k){
     .map(r=>[r.left-mapBox.left,r.top-mapBox.top,r.right-mapBox.left,r.bottom-mapBox.top]):[];
   for(const mark of tollMarks){
     mark.dot.setAttribute('r',3.4/k);mark.dot.style.strokeWidth=(1.5/k)+'px';
-    mark.text.setAttribute('x',mark.x+6/k);
     mark.text.style.fontSize=(size/k)+'px';mark.text.style.strokeWidth=(2.4/k)+'px';
     const sx=(mark.x-center[0])*k+origin[0], sy=(mark.y-center[1])*k+origin[1];
-    const box=[sx+4,sy-size*.65,sx+8+size*.95*mark.text.textContent.length,sy+size*.65];
-    const free=namesOn && !shown.some(b=>box[0]<b[2] && b[0]<box[2] && box[1]<b[3] && b[1]<box[3]);
-    mark.text.style.display=free?'':'none';
-    if(free) shown.push(box);
+    const w=size*.95*mark.text.textContent.length, h=size*1.3;
+    // 오른쪽 → 왼쪽 → 위 → 아래 순서로 빈자리를 찾고, 자리가 없을 때만 이름을 숨긴다.
+    const spots=[['start',6,0,[sx+4,sy-h/2,sx+8+w,sy+h/2]],['end',-6,0,[sx-8-w,sy-h/2,sx-4,sy+h/2]],
+      ['middle',0,-(size*.9),[sx-w/2-2,sy-5-h,sx+w/2+2,sy-5]],['middle',0,size*.9,[sx-w/2-2,sy+5,sx+w/2+2,sy+5+h]]];
+    const spot=namesOn && spots.find(([, , ,b])=>!shown.some(o=>b[0]<o[2] && o[0]<b[2] && b[1]<o[3] && o[1]<b[3]));
+    mark.text.style.display=spot?'':'none';
+    if(!spot) continue;
+    const [anchor,dx,dy,box]=spot;
+    mark.text.setAttribute('text-anchor',anchor);mark.text.setAttribute('x',mark.x+dx/k);mark.text.setAttribute('y',mark.y+dy/k);
+    shown.push(box);
   }
 }
 const guData=typeof subdivisions==='object'?subdivisions:{};

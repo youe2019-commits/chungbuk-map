@@ -677,3 +677,5 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
  .map-mode.basemap-switch { display:grid; grid-template-columns:auto auto; }
  .map-mode:not(.school-filter) .expressway-toggle { grid-column:1 / -1; justify-self:end; width:66px; height:34px; margin:2px 0 0; }
 }
+/* 고속도로는 '고속도로' 버튼을 켰을 때만 보임 */
+#map:not(.expressways-on) #expressway-layer { display:none; }
