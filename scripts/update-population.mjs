@@ -224,7 +224,9 @@ const updated = rows.map((r) => {
   const people = toNumber(byCode.get(r.code)[fields.total]);
   const diff = people - r.people;
   if (r.people > 0 && Math.abs(diff) > 500 && Math.abs(diff) / r.people > 0.3) jumps.push(`${r.region} ${r.name}: ${r.people} → ${people}`);
-  return {...r, people};
+  // 청주 구 소개 카드의 인구 특징용: 0~9세와 60세 이상 인구도 함께 적는다.
+  const age = bands([byCode.get(r.code)]);
+  return {...r, people, kids: age.age0to9, seniors: age.age60plus};
 });
 if (updated.some((r) => !Number.isFinite(r.people) || r.people < 0)) finish('실패', ['- 원인: 인구 숫자가 올바르지 않습니다.']);
 if (jumps.length) finish('실패', ['- 원인: 한 달 사이 30% 넘게 바뀐 행정동이 있어 확인이 필요합니다.', ...jumps.map((j) => `  - ${j}`)]);
@@ -339,7 +341,8 @@ const regionSrc = `// 지역 비교용 인구·연령(0~9세, 60세 이상): 행
 const regionChanged = regionSrc !== oldRegionSrc;
 if (regionChanged) fs.writeFileSync(REGION_STATS, regionSrc);
 
-if (label(month) === currentMonth && totalBefore === totalAfter) {
+// 나이대 자료가 아직 없으면(처음 한 번) 같은 달이라도 다시 쓴다.
+if (label(month) === currentMonth && totalBefore === totalAfter && rows.every((r) => Number.isFinite(r.kids))) {
   if (!regionChanged && !nearbyChanged) finish('변경 없음', [`- 이미 ${currentMonth} 자료입니다.`, ...nearbyLines]);
   const version = stamp.replace(/-/g, '').replace(' ', '-').replace(':', '');
   fs.writeFileSync(INDEX, fs.readFileSync(INDEX, 'utf8').replace(/\?v=\d{8}-\d{4}/g, `?v=${version}`));

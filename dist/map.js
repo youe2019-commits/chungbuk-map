@@ -246,6 +246,20 @@ function syncGu(){
 function toggleGu(name){
   // 오산처럼 시 전체가 한 조각이면 눌러도 고를 것이 없다(떠오르는 모습만 보여 줌).
   if(guPaths.get(selected)?.size===1){ if(isMinistryArea(selected)) showArea(selected,name); return; }
+  // 청주: 구를 한 번 누르면 그 구 학교, 같은 구를 한 번 더 누르면 구 소개 카드.
+  // 처음 구를 고를 때 기록을 한 칸 쌓아, 뒤로가기를 누르면 청주 전체로 돌아간다.
+  if(selected==='청주시'){
+    if(selectedGu===name){ showArea(selected,name); return; }
+    const first=!history.state?.guEntry;
+    if(first) history.replaceState(entryState(),'');
+    selectedGu=name;
+    if(!typeInputs.some(input=>input.checked))
+      for(const input of typeInputs) input.checked=input.value==='publicMiddle' || input.value==='publicHigh';
+    if(first) history.pushState({...entryState(),guEntry:true},'');
+    $('announce').textContent=selected+' '+name+' 학교 보기. 한 번 더 누르면 구 소개';
+    updateFilters();
+    return;
+  }
   selectedGu=selectedGu===name?'':name;
   // 청주에서 기관 카드만 보이는 상태로 구를 누르면, 다른 시·군처럼 그 구의 공립 중·고등학교를 보여 준다.
   if(selectedGu && !isMinistryArea(selected) && !typeInputs.some(input=>input.checked))
@@ -262,14 +276,19 @@ function showArea(region,name){
   const piece=subdivisions[region]?.find(part=>part.name===name);
   if(!info || !piece) return;
   const town=/동 지역|신도심/.test(name);
-  const rows=(typeof nearbyPopulation!=='undefined'?nearbyPopulation:[]).filter(r=>r.region===region && Number.isFinite(r.people)
+  // 청주 구는 충북 읍·면·동 자료(행정기관 코드 앞 5자리가 구), 세종·경기는 nearby-areas.js 자료로 계산한다.
+  const cheongjuGu={'상당구':'43111','서원구':'43112','흥덕구':'43113','청원구':'43114'};
+  const rows=region==='청주시'
+    ?(typeof dongPopulation!=='undefined'?dongPopulation:[]).filter(r=>r.region===region && Number.isFinite(r.people) && r.code.startsWith(cheongjuGu[name]))
+    :(typeof nearbyPopulation!=='undefined'?nearbyPopulation:[]).filter(r=>r.region===region && Number.isFinite(r.people)
     && (subdivisions[region].length===1 || r.gu===name || r.name===name || (town && !r.gu && /동$/.test(r.name))));
+  const month=region==='청주시'?dongPopulationMonth:nearbyPopulationMonth;
   const sum=key=>rows.reduce((total,r)=>total+(r[key]||0),0);
   const people=sum('people'), area=pathArea(piece.path);
   const card=$('office-card');
   card.style.setProperty('--office-color','#2c5b69');
   card.classList.remove('specialized-high');card.classList.add('area-card');
-  const province=region==='세종특별자치시'?'세종특별자치시':'경기도 '+region;
+  const province=region==='세종특별자치시'?'세종특별자치시':region==='청주시'?'충청북도 청주시':'경기도 '+region;
   const unit=subdivisions[region].length===1?'':town?' · 동 지역':/구$/.test(name)?' · 구':/읍$/.test(name)?' · 읍':' · 면';
   $('office-kind').textContent=province+unit;
   $('office-title').textContent=info.title||name;
@@ -282,7 +301,7 @@ function showArea(region,name){
     numbers.push(['0~9세',(sum('kids')/people*100).toFixed(1)+'%'],['60세 이상',(sum('seniors')/people*100).toFixed(1)+'%']);
   const list=items=>make('ul',{},...items.map(text=>make('li',{textContent:text})));
   const section=(title,hint,items)=>make('section',{className:'area-section'},make('h3',{},title,make('small',{textContent:hint})),list(items));
-  const sources=make('p',{className:'stat-date'},`인구: ${typeof nearbyPopulationMonth==='string'?nearbyPopulationMonth:''} 주민등록(매달 자동 갱신) · 면적은 지도 경계로 계산 · 설명 출처: `);
+  const sources=make('p',{className:'stat-date'},`인구: ${typeof month==='string'?month:''} 주민등록(매달 자동 갱신) · 면적은 지도 경계로 계산 · 설명 출처: `);
   city.sources.forEach(([label,url],i)=>sources.append(i?' · ':'',make('a',{href:url,target:'_blank',rel:'noopener',textContent:label})));
   $('office-extra').replaceChildren(
     make('dl',{className:'numbers area-numbers'},...numbers.map(([label,value])=>make('div',{},make('dt',{textContent:label}),make('dd',{textContent:value})))),
@@ -1395,6 +1414,8 @@ function areaBounds(name){
 function renderSelection(name,view){
   const entering=selected!==name;
   if(selected!==name) selectedGu='';
+  // 뒤로가기로 되돌아올 때는 그때 고른 구도 함께 되살린다(청주 구 → 청주 전체).
+  if(view) selectedGu=view.gu||'';
   if(selected!==name || view){
     cardPage=0;
     for(const input of typeInputs){
@@ -1556,13 +1577,15 @@ for(const button of document.querySelectorAll('[data-org-open]')){
 }
 
 function entryState(){
-  return {...history.state,chungbukMap:{national:!$('nation-view').hidden,region:selected,center:[...center],zoom:z,types:typeInputs.filter(input=>input.checked).map(input=>input.value)}};
+  return {...history.state,chungbukMap:{national:!$('nation-view').hidden,region:selected,center:[...center],zoom:z,types:typeInputs.filter(input=>input.checked).map(input=>input.value),gu:selectedGu}};
 }
 
 // 방문 기록은 늘 '처음 화면' 위에 '지금 지역' 한 칸만 둔다.
 // 그래서 지역을 고른 뒤 뒤로가기를 누르면 이전 지역이 아니라 처음 화면으로 간다.
-let pendingHome=null;
+let pendingHome=null,pendingRegion='';
 function goHome(after){
+  // 청주 구를 고른 칸(구 기록) 위에 있으면 두 칸을 되돌려 처음 화면으로 간다.
+  if(selected && history.state?.guEntry){pendingHome=after||true;history.go(-2);return}
   if(selected && history.state?.chungbukMap?.region===selected){
     pendingHome=after||true;
     history.back();
@@ -1575,6 +1598,8 @@ function choose(name){
   if(name!==selected){
     if(!name && selected && history.state?.chungbukMap?.region===selected){goHome();return}
     if(selected && name){
+      // 구 기록 칸에서 다른 지역으로 갈 때는 먼저 청주 칸으로 되돌린 뒤 바꾼다(기록은 늘 '처음 화면 + 지금 지역').
+      if(history.state?.guEntry){pendingRegion=name;history.back();return}
       // 지역 → 다른 지역: 기록을 쌓지 않고 지금 칸을 바꾼다.
       renderSelection(name);
       history.replaceState(entryState(),'');
@@ -1619,6 +1644,7 @@ window.addEventListener('popstate',event=>{
     history.replaceState(entryState(),'');
     return;
   }
+  if(pendingRegion){const name=pendingRegion;pendingRegion='';restoreEntry(event.state);choose(name);return}
   restoreEntry(event.state);
 });
 function zoom(factor,p=origin,q=p){
