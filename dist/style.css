@@ -639,9 +639,6 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 /* 경기 시 경계선: 인구밀도 색 위에서도 시끼리 또렷하게 나뉘어 보이게 */
 .neighbour-cities path { stroke:#5f6f63; stroke-width:1.15px; stroke-opacity:.8; }
 
-/* 경기 시 경계: 흰 테두리 + 진한 선(진한 색·연한 색 위 어디서나 보이게) */
-.neighbour-cities .city-halo { stroke:#fbfcf8; stroke-width:3.4px; stroke-opacity:.9; }
-.neighbour-cities path:not(.city-halo) { stroke:#33413a; stroke-width:1.3px; stroke-opacity:.95; }
 /* 세종·경기 구·읍·면 소개 카드: 흡인 요인·인구 특징·배출 요인 */
 #office-card.area-card .area-numbers { margin:0 0 14px; }
 #office-card.area-card .area-numbers dd { font-size:14px; }
@@ -652,3 +649,8 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 .area-section li { margin:3px 0; font-size:14px; line-height:1.55; word-break:keep-all; }
 #office-card.area-card .stat-date { margin:4px 0 0; color:#5b6a60; line-height:1.6; }
 #office-card.area-card #office-description { margin:10px 0 14px; }
+/* 구분선 통일: 도·광역시 경계는 굵고 진한 선, 시·군 경계(충북·경기)는 가는 선. 흰 테두리 없음 */
+.neighbour { stroke:none; }
+.area-outline:not(.active) { stroke:none; }
+.province-lines path { fill:none; stroke:#34423a; stroke-width:1.6px; stroke-opacity:.85; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.district, .neighbour-cities path { stroke:#2f3b35; stroke-width:1.2px; stroke-opacity:.82; }

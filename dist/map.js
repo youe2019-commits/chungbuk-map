@@ -153,8 +153,6 @@ for(const name of ministryAreaNames) if(ministryAreaPaths[name])
   areaOutlines.set(name,element(areaShade,'path',{d:ministryAreaPaths[name],class:'area-outline'}));
 const cityLayer=element(neighbourLayer,'g',{class:'neighbour-cities','pointer-events':'none'});
 const cityLabels=[];
-// 시 경계 아래에 흰 테두리를 먼저 깔아, 진한 인구밀도 색 위에서도 경계선이 또렷하게 보이게 한다.
-for(const {path} of cityData) element(cityLayer,'path',{d:path,class:'city-halo'});
 for(const {name,path} of cityData) element(cityLayer,'path',name==='과천시'
   ?{d:path,class:'ministry-town','data-ministry-area':'서울특별시','pointer-events':'all',role:'button',tabindex:0,'aria-label':'서울·과천 · 행정부처 보기'}
   :nearbyCityNames.includes(name)
@@ -168,6 +166,9 @@ for(const {name,label:[x,y]} of cityData){
   if(nearbyCityNames.includes(name)) areaNameLabels.set(name,text);
 }
 neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLabels.set(name,neighbourLabels[i])});
+// 도·광역시 경계: 모든 시·도 둘레를 같은 굵은 선으로 한 번 더 그린다(충북 바깥 테두리도 이 선).
+const provinceLines=element(neighbourLayer,'g',{class:'province-lines','pointer-events':'none'});
+for(const {path} of neighbourData) element(provinceLines,'path',{d:path});
 neighbourLayer.append(neighbourNames);
 // Sub-areas (청주 4개 구, 진천·음성·보은 읍·면) appear over the district once school cards are shown there.
 const guLayer=document.createElementNS(ns,'g');guLayer.id='gu-layer';
