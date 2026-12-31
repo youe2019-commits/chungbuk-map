@@ -1491,11 +1491,13 @@ function mainlandBounds(path){
   return [[Math.min(...keep.map(([[x]])=>x)),Math.min(...keep.map(([[,y]])=>y))],[Math.max(...keep.map(([,[x]])=>x)),Math.max(...keep.map(([,[,y]])=>y))]];
 }
 function homeView(){
-  const boxes=[[[0,0],[W,H]],...(ministryAreaPaths['화성시']?[mainlandBounds(ministryAreaPaths['화성시'])]:[]),...(ministryAreaPaths['세종특별자치시']?[areaBounds('세종특별자치시')]:[])];
+  // 처음 화면은 경기 6개 시(화성은 섬을 뺀 본토) 묶음을 가운데에 두고 꼭 맞게 보여 준다(충북은 오른쪽에 일부).
+  const boxes=nearbyCityNames.filter(name=>ministryAreaPaths[name]).map(name=>mainlandBounds(ministryAreaPaths[name]));
+  if(!boxes.length) boxes.push([[0,0],[W,H]]);
   const l=Math.min(...boxes.map(([[x]])=>x)),t=Math.min(...boxes.map(([[,y]])=>y));
   const r=Math.max(...boxes.map(([,[x]])=>x)),b=Math.max(...boxes.map(([,[,y]])=>y));
   homeCenter=[(l+r)/2,(t+b)/2];
-  homeZ=Math.max(zMin,Math.min(1,Math.min(availW/(r-l),availH/(b-t))/base*.97));
+  homeZ=Math.max(zMin,Math.min(zMax,Math.min(availW/(r-l),availH/(b-t))/base*.97));
 }
 function draw(){
   const k=base*z;
