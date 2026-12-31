@@ -679,3 +679,6 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 }
 /* 고속도로는 '고속도로' 버튼을 켰을 때만 보임 */
 #map:not(.expressways-on) #expressway-layer { display:none; }
+/* 활성화되지 않은 경기 시 경계는 다른 시·도 경계처럼 가는 선, 활성화된 6개 시끼리의 경계만 충북 시·군 선과 같게 */
+.neighbour-cities path { stroke:#34423a; stroke-width:.75px; stroke-opacity:.55; }
+.neighbour-cities path.active-city { stroke:#2f3b35; stroke-width:1.2px; stroke-opacity:.82; }

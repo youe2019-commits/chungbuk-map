@@ -157,7 +157,7 @@ const cityLabels=[];
 for(const {name,path} of cityData) element(cityLayer,'path',name==='과천시'
   ?{d:path,class:'ministry-town','data-ministry-area':'서울특별시','pointer-events':'all',role:'button',tabindex:0,'aria-label':'서울·과천 · 행정부처 보기'}
   :nearbyCityNames.includes(name)
-  ?{d:path,class:'ministry-town','data-ministry-area':name,'pointer-events':'all',role:'button',tabindex:0,'aria-label':name+' · 행정구역 보기'}
+  ?{d:path,class:'ministry-town active-city','data-ministry-area':name,'pointer-events':'all',role:'button',tabindex:0,'aria-label':name+' · 행정구역 보기'}
   :{d:path});
 // 세종·화성을 고르면 회색 지역 이름은 숨기고 그 안의 행정구역 이름을 보여 준다.
 const areaNameLabels=new Map();
@@ -169,22 +169,22 @@ for(const {name,label:[x,y]} of cityData){
 neighbourData.forEach(({name},i)=>{if(name==='세종특별자치시') areaNameLabels.set(name,neighbourLabels[i])});
 // 도·광역시 경계: 다른 시·도는 가는 선, 경기·세종 둘레와 충북 바깥 테두리만 굵은 선으로 그린다.
 const provinceLines=element(neighbourLayer,'g',{class:'province-lines','pointer-events':'none'});
-const majorProvinces=['경기도','세종특별자치시'];
+const majorProvinces=['세종특별자치시'];
 const chungbukShape=regions.map(region=>region.path).join('');
 // 경기·세종 둘레 굵은 선은 충북과 맞닿은 곳에서는 지워, 충북 테두리와 겹쳐 두꺼워지지 않게 한다.
 const majorMask=element(neighbourLayer,'mask',{id:'away-from-chungbuk',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
 element(majorMask,'rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#fff'});
 element(majorMask,'path',{d:chungbukShape,fill:'#000',stroke:'#000','stroke-width':'5px','vector-effect':'non-scaling-stroke','stroke-linejoin':'round'});
 const majorLines=element(provinceLines,'g',{mask:'url(#away-from-chungbuk)'});
-// 경기는 서울보다 남쪽만 굵게, 북부는 다른 시·도처럼 가는 선으로 그린다.
-const southOnly=element(neighbourLayer,'clipPath',{id:'gyeonggi-south',clipPathUnits:'userSpaceOnUse'});
-// 서울 남쪽 끝보다 아래만 굵게 해서 서울 둘레는 다른 시·도처럼 가는 선으로 둔다.
-const seoulBottom=Math.max(...(ministryAreaPaths['서울특별시']||'').match(/-?\d+(?:\.\d+)?/g).map(Number).filter((_,i)=>i%2));
-element(southOnly,'rect',{x:-6000,y:seoulBottom,width:12000,height:12000});
-for(const {name,path} of neighbourData){
-  if(!majorProvinces.includes(name) || name==='경기도') element(provinceLines,'path',{d:path});
-  if(majorProvinces.includes(name)) element(majorLines,'path',{d:path,class:'major',...(name==='경기도'?{'clip-path':'url(#gyeonggi-south)'}:{})});
-}
+// 굵은 선은 누를 수 있는 지역(충북·세종·경기 6개 시)의 바깥 테두리에만 쓰고, 나머지 시·도 경계는 가는 선으로 그린다.
+for(const {name,path} of neighbourData)
+  element(majorProvinces.includes(name)?majorLines:provinceLines,'path',{d:path,class:majorProvinces.includes(name)?'major':''});
+// 경기 6개 시(화성·평택·오산·용인·수원·성남) 묶음의 바깥 테두리: 충북 테두리와 같은 방법(안쪽을 가려 바깥 절반만)으로 그린다.
+const activeCityShape=nearbyCityNames.map(name=>ministryAreaPaths[name]||'').join('');
+const cityMask=element(neighbourLayer,'mask',{id:'active-cities-outside',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
+element(cityMask,'rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#fff'});
+element(cityMask,'path',{d:activeCityShape,fill:'#000'});
+element(provinceLines,'path',{d:activeCityShape,class:'chungbuk-edge',mask:'url(#active-cities-outside)'});
 provinceLines.append(majorLines);
 // 충북 바깥 테두리: 시·군 경계를 굵게 그리되 충북 안쪽은 가려 바깥쪽 절반만 보이게 한다(안쪽 시·군 선은 그대로 가늘게).
 const edgeMask=element(neighbourLayer,'mask',{id:'chungbuk-outside',maskUnits:'userSpaceOnUse',x:-6000,y:-6000,width:12000,height:12000});
