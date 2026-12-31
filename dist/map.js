@@ -308,6 +308,23 @@ for(const [region,parts] of Object.entries(guData)){
   }
   guGroups.set(region,group);guPaths.set(region,paths);
 }
+// 평택 시내: 시내를 누르면 그 안의 동 경계와 이름을 보여 준다(동은 누르지 않고 보기만 한다).
+const dongSplit={'평택시':'시내(동 지역)'};
+const dongLines=new Map();
+for(const [region,piece] of Object.entries(dongSplit)){
+  const group=guGroups.get(region);
+  const rows=(typeof nearbyPopulation==='object'?nearbyPopulation:[]).filter(r=>r.region===region && !r.gu && /동$/.test(r.name));
+  if(!group || !rows.length) continue;
+  const pieceLabel=[...group.querySelectorAll('.gu-label')].find(text=>text.textContent===piece);
+  const lines=element(group,'g',{class:'dong-lines','pointer-events':'none',hidden:''});
+  for(const {path} of rows) element(lines,'path',{d:path});
+  // 큰 동부터 이름 자리를 잡아, 겹치는 작은 동 이름은 더 확대했을 때 보이게 한다(draw()).
+  for(const {name,label:[x,y]} of [...rows].sort((a,b)=>pathArea(b.path)-pathArea(a.path))){
+    const text=element(lines,'text',{x,y,class:'gu-label dong-name','text-anchor':'middle','dominant-baseline':'central'});
+    text.textContent=name;guLabels.push(text);
+  }
+  dongLines.set(region,{lines,pieceLabel});
+}
 // 인구밀도 지도에서는 읍·면 조각이 떠오를 때 그 안의 색도 함께 떠오르도록, 효과 동안만 조각 모양으로 자른 색을 복사해 둔다.
 const guLift=document.createElementNS(ns,'g');guLift.id='gu-lift';guLayer.prepend(guLift);
 let liftCount=0;
@@ -353,6 +370,11 @@ function syncGu(){
   }
   for(const [name,label] of labels) label.classList.toggle('muted',on && name===shown);
   for(const [name,label] of areaNameLabels) label.classList.toggle('muted',on && name===shown);
+  for(const [region,{lines,pieceLabel}] of dongLines){
+    const split=on && region===shown && selectedGu===dongSplit[region];
+    lines.toggleAttribute('hidden',!split);
+    if(pieceLabel) pieceLabel.style.visibility=split?'hidden':'';
+  }
 }
 function toggleGu(name){
   // 오산처럼 시 전체가 한 조각이면 눌러도 고를 것이 없다(떠오르는 모습만 보여 줌).
@@ -368,6 +390,24 @@ function toggleGu(name){
       for(const input of typeInputs) input.checked=input.value==='publicMiddle' || input.value==='publicHigh';
     if(first) history.pushState({...entryState(),guEntry:true},'');
     $('announce').textContent=selected+' '+name+' 학교 보기. 한 번 더 누르면 구 소개';
+    updateFilters();
+    return;
+  }
+  // 평택 시내: 한 번 누르면 시내로 확대해 동 경계를 보여 주고, 한 번 더 누르면 소개 카드.
+  // 청주 구처럼 기록을 한 칸 쌓아, 뒤로가기를 누르면 평택 전체로 돌아간다.
+  if(dongSplit[selected]===name && dongLines.has(selected)){
+    if(selectedGu===name){ showArea(selected,name); return; }
+    const first=!history.state?.guEntry;
+    if(first) history.replaceState(entryState(),'');
+    selectedGu=name;
+    const n=guPaths.get(selected).get(name).getAttribute('d').match(/-?\d+(?:\.\d+)?/g).map(Number);
+    const xs=n.filter((_,i)=>i%2===0), ys=n.filter((_,i)=>i%2);
+    const box=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
+    center=[(box[0][0]+box[1][0])/2,(box[0][1]+box[1][1])/2];
+    // 동 이름이 들어가도록 지역을 고를 때(최대 8배)보다 더(직접 확대 한도까지) 확대한다.
+    z=Math.min(zMax,Math.max(1,Math.min(W/(box[1][0]-box[0][0]),H/(box[1][1]-box[0][1]))*.78));
+    if(first) history.pushState({...entryState(),guEntry:true},'');
+    $('announce').textContent=selected+' 시내 동 보기. 한 번 더 누르면 시내 소개';
     updateFilters();
     return;
   }
@@ -1478,7 +1518,18 @@ function draw(){
   syncLegend();
   // 가로 휴대폰은 지도가 낮게 보여 읍·면 이름끼리 겹치기 쉬우므로 조금 작게 둔다.
   const guSize=Math.min(compact.matches && vh<425 ? 14 : 17,12+2*Math.log2(z));
-  for(const text of guLabels){text.style.fontSize=(guSize/k)+'px';text.style.strokeWidth=(2.6/k)+'px'}
+  for(const text of guLabels){text.style.fontSize=(guSize*(text.classList.contains('dong-name')?.8:1)/k)+'px';text.style.strokeWidth=(2.6/k)+'px'}
+  // 평택 시내 동 이름: 겹치면 작은 동 이름을 숨긴다.
+  for(const [,{lines}] of dongLines){
+    if(lines.hasAttribute('hidden')) continue;
+    const placed=[];
+    for(const text of lines.querySelectorAll('.dong-name')){
+      text.style.display='';
+      const r=text.getBoundingClientRect();
+      if(placed.some(p=>r.left<p.right && r.right>p.left && r.top<p.bottom && r.bottom>p.top)) text.style.display='none';
+      else placed.push(r);
+    }
+  }
   guLayer.classList.toggle('show-dong-names',guGroups.has(selected) && z>=1.4*fittedZoom(areaBounds(selected)));
   cityLayer.classList.toggle('far',z<.7*homeZ);
   for(const text of cityLabels){text.style.fontSize=(Math.max(10,Math.min(13,10.5+1.5*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.2/k)+'px'}
