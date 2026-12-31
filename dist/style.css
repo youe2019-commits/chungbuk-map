@@ -706,3 +706,6 @@ header[hidden] { display:none; }
 .neighbour-cities .quiet-name { opacity:0; transition:opacity .4s ease; }
 .neighbour-cities .quiet-name.flash { opacity:1; }
 .neighbour-cities.far .quiet-name.flash { display:inline; }
+/* 평택 읍·면 이름: 처음에는 숨기고, 누르면 잠깐 보임(flashLabel) */
+.gu-label.quiet-gu { opacity:0; transition:opacity .4s ease; }
+.gu-label.quiet-gu.flash { opacity:1; }

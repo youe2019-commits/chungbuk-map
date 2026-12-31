@@ -174,8 +174,9 @@ for(const {name,path,label:[x,y]} of (typeof gyeonggiCities==='object'?gyeonggiC
   const text=element(cityLayer,'text',{x,y,class:'city-name quiet-name','data-quiet-name':name,'text-anchor':'middle','dominant-baseline':'central'});
   text.textContent=name;quietLabels.push(text);
 }
-function flashCityName(name){
-  const text=quietLabels.find(label=>label.dataset.quietName===name);
+function flashCityName(name){flashLabel(quietLabels.find(label=>label.dataset.quietName===name))}
+// 숨겨 둔 이름을 2초 동안 보여 준다(경기 서쪽 7개 시, 평택 읍·면).
+function flashLabel(text){
   if(!text) return;
   clearTimeout(text.flashTimer);
   text.classList.add('flash');
@@ -236,7 +237,7 @@ function drawRoadNumbers(k){
   if(!showNational) return;
   const size=Math.max(10,Math.min(12,10+Math.log2(z)));
   const mapBox=map.getBoundingClientRect();
-  const shown=[...labels.values(),...(cityLayer.classList.contains('far')?[]:cityLabels),...(guLayer.classList.contains('visible')?guLabels:[])]
+  const shown=[...labels.values(),...(cityLayer.classList.contains('far')?[]:cityLabels),...(guLayer.classList.contains('visible')?guLabels.filter(text=>!text.classList.contains('quiet-gu')):[])]
     .filter(label=>label.style.display!=='none').map(label=>label.getBoundingClientRect()).filter(r=>r.width)
     .map(r=>[r.left-mapBox.left,r.top-mapBox.top,r.right-mapBox.left,r.bottom-mapBox.top]);
   const placed=[];
@@ -279,7 +280,7 @@ function drawTolls(k){
   const namesOn=vw>=900 || z>=1.6*homeZ;
   // 시·군·읍·면 이름과 겹치는 톨게이트 이름은 숨긴다.
   const mapBox=map.getBoundingClientRect();
-  const shown=namesOn?[...labels.values(),...(cityLayer.classList.contains('far')?[]:cityLabels),...(guLayer.classList.contains('visible')?guLabels:[])]
+  const shown=namesOn?[...labels.values(),...(cityLayer.classList.contains('far')?[]:cityLabels),...(guLayer.classList.contains('visible')?guLabels.filter(text=>!text.classList.contains('quiet-gu')):[])]
     .filter(label=>label.style.display!=='none').map(label=>label.getBoundingClientRect()).filter(r=>r.width)
     .map(r=>[r.left-mapBox.left,r.top-mapBox.top,r.right-mapBox.left,r.bottom-mapBox.top]):[];
   for(const mark of tollMarks){
@@ -298,6 +299,8 @@ function drawTolls(k){
     shown.push(box);
   }
 }
+// 평택: 고르면 바로 시내로 확대해 동을 보여 주고, 읍·면 이름은 숨겼다가 누르면 잠깐 보여 준다.
+const autoPiece={'평택시':'시내(동 지역)'};
 const guData=typeof subdivisions==='object'?subdivisions:{};
 const guGroups=new Map(), guPaths=new Map(), guLabels=[];
 for(const [region,parts] of Object.entries(guData)){
@@ -319,6 +322,7 @@ for(const [region,parts] of Object.entries(guData)){
     const text=element(names,'text',{x,y,class:'gu-label','text-anchor':'middle','dominant-baseline':'central'});
     // 읍·면과 동이 섞인 곳만 동 이름을 확대했을 때 보여 준다(오산처럼 동만 있는 곳은 늘 보임).
     text.classList.toggle('dong-label',name.endsWith('동') && parts.some(part=>!part.name.endsWith('동')));
+    text.classList.toggle('quiet-gu',Boolean(autoPiece[region]) && name!==autoPiece[region]);
     text.textContent=name;guLabels.push(text);
   }
   guGroups.set(region,group);guPaths.set(region,paths);
@@ -394,7 +398,20 @@ function syncGu(){
     if(pieceLabel) pieceLabel.style.visibility=split?'hidden':'';
   }
 }
+// 구·읍·면 조각에 맞춰 확대한다. 동 이름이 들어가도록 지역을 고를 때(최대 8배)보다 더(직접 확대 한도까지) 확대한다.
+function fitPiece(region,name){
+  const n=guPaths.get(region).get(name).getAttribute('d').match(/-?\d+(?:\.\d+)?/g).map(Number);
+  const xs=n.filter((_,i)=>i%2===0), ys=n.filter((_,i)=>i%2);
+  const box=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
+  center=[(box[0][0]+box[1][0])/2,(box[0][1]+box[1][1])/2];
+  z=Math.min(zMax,Math.max(1,Math.min(W/(box[1][0]-box[0][0]),H/(box[1][1]-box[0][1]))*.78));
+}
 function toggleGu(name){
+  // 평택 읍·면: 누르면 이름만 잠깐 보여 준다(동이 보이는 시내 화면은 그대로).
+  if(autoPiece[selected] && name!==autoPiece[selected]){
+    flashLabel([...(guGroups.get(selected)?.querySelectorAll('.gu-label')||[])].find(text=>text.textContent===name));
+    return;
+  }
   // 오산처럼 시 전체가 한 조각이면 눌러도 고를 것이 없다(떠오르는 모습만 보여 줌).
   if(guPaths.get(selected)?.size===1){ if(isMinistryArea(selected)) showArea(selected,name); return; }
   // 청주: 구를 한 번 누르면 그 구 학교, 같은 구를 한 번 더 누르면 구 소개 카드.
@@ -418,12 +435,7 @@ function toggleGu(name){
     const first=!history.state?.guEntry;
     if(first) history.replaceState(entryState(),'');
     selectedGu=name;
-    const n=guPaths.get(selected).get(name).getAttribute('d').match(/-?\d+(?:\.\d+)?/g).map(Number);
-    const xs=n.filter((_,i)=>i%2===0), ys=n.filter((_,i)=>i%2);
-    const box=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
-    center=[(box[0][0]+box[1][0])/2,(box[0][1]+box[1][1])/2];
-    // 동 이름이 들어가도록 지역을 고를 때(최대 8배)보다 더(직접 확대 한도까지) 확대한다.
-    z=Math.min(zMax,Math.max(1,Math.min(W/(box[1][0]-box[0][0]),H/(box[1][1]-box[0][1]))*.78));
+    fitPiece(selected,name);
     if(first) history.pushState({...entryState(),guEntry:true},'');
     $('announce').textContent=selected+' '+name+' 동 보기. 한 번 더 누르면 소개';
     updateFilters();
@@ -1575,7 +1587,9 @@ function fittedZoom([[l,t],[r,b]]){
   return Math.min(8,Math.max(1,Math.min(W/(r-l),H/(b-t))*fitFraction));
 }
 function fitSelection(){
-  if(selected){
+  if(selected && autoPiece[selected] && selectedGu===autoPiece[selected] && guPaths.get(selected)?.has(selectedGu)){
+    fitPiece(selected,selectedGu);
+  }else if(selected){
     const [[l,t],[r,b]]=areaBounds(selected);
     center=[(l+r)/2,(t+b)/2];
     z=fittedZoom([[l,t],[r,b]]);
@@ -1600,6 +1614,8 @@ function renderSelection(name,view){
   if(selected!==name) selectedGu='';
   // 뒤로가기로 되돌아올 때는 그때 고른 구도 함께 되살린다(청주 구 → 청주 전체).
   if(view) selectedGu=view.gu||'';
+  // 평택은 고르면 바로 시내 동을 보여 준다.
+  else if(entering && autoPiece[name]) selectedGu=autoPiece[name];
   if(selected!==name || view){
     cardPage=0;
     for(const input of typeInputs){
