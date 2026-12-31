@@ -389,8 +389,10 @@ function floatDongs(entry){
   void lines.getBoundingClientRect();
   lines.classList.add('intro');
   entry.lifts?.forEach(lift=>lift.remove());
+  // 떠오른 동 색은 동 경계선 바로 아래(읍·면 조각보다 위)에 둔다. 아래에 두면 시내 밖으로 나간 부분이 옆 읍·면의 흰 막에 덮여 흐려진다.
+  if(!entry.holder){entry.holder=element(lines,'g',{class:'dong-lift'});lines.prepend(entry.holder)}
   entry.lifts=mapMode!=='density'?[]:parts.filter(part=>part.fill).map(({node,fill})=>{
-    const piece=element(guLift,'g',{class:'gu-lift-piece'});
+    const piece=element(entry.holder,'g',{class:'gu-lift-piece'});
     piece.style.setProperty('--gu-dx',node.style.getPropertyValue('--gu-dx'));
     piece.style.setProperty('--gu-dy',node.style.getPropertyValue('--gu-dy'));
     const copy=fill.cloneNode();copy.classList.remove('density-faded');piece.append(copy);
