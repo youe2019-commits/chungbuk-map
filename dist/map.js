@@ -198,6 +198,44 @@ world.insertBefore(guLayer,$('labels'));
 // 경기–충북 주요 고속도로(회색 길). 눌러도 반응하지 않고, 톨게이트는 나중에 고속도로를 켰을 때 보여 줄 예정.
 const expresswayLayer=element(world,'g',{id:'expressway-layer','pointer-events':'none','aria-hidden':'true'});
 world.insertBefore(expresswayLayer,guLayer);
+// 경기–충북 주요 국도(3·17·34·38호선): '국도' 버튼을 켰을 때만 갈색 길과 번호로 보여 준다(고속도로 아래).
+const nationalLayer=element(world,'g',{id:'national-layer','pointer-events':'none','aria-hidden':'true'});
+world.insertBefore(nationalLayer,expresswayLayer);
+const roadNumbers=[];
+for(const {ref,path,labels} of typeof nationalRoads==='object'?nationalRoads:[]){
+  element(nationalLayer,'path',{d:path,class:'national-road','data-ref':ref});
+  for(const [x,y] of labels){
+    const text=element(nationalLayer,'text',{x,y,class:'road-number','text-anchor':'middle','dominant-baseline':'central'});
+    text.textContent='국도 '+ref;roadNumbers.push({x,y,text,ref});
+  }
+}
+let showNational=false;
+$('show-national').addEventListener('change',event=>{
+  showNational=event.target.checked;
+  map.classList.toggle('national-on',showNational);
+  $('announce').textContent=showNational?'국도 보기':'국도 숨기기';
+  draw();
+});
+// 국도 번호도 화면에서 같은 크기로 두고, 지역 이름과 겹치면 숨긴다.
+function drawRoadNumbers(k){
+  if(!showNational) return;
+  const size=Math.max(10,Math.min(12,10+Math.log2(z)));
+  const mapBox=map.getBoundingClientRect();
+  const shown=[...labels.values(),...(cityLayer.classList.contains('far')?[]:cityLabels),...(guLayer.classList.contains('visible')?guLabels:[])]
+    .filter(label=>label.style.display!=='none').map(label=>label.getBoundingClientRect()).filter(r=>r.width)
+    .map(r=>[r.left-mapBox.left,r.top-mapBox.top,r.right-mapBox.left,r.bottom-mapBox.top]);
+  const placed=[];
+  for(const mark of roadNumbers){
+    mark.text.style.fontSize=(size/k)+'px';mark.text.style.strokeWidth=(3/k)+'px';
+    const sx=(mark.x-center[0])*k+origin[0], sy=(mark.y-center[1])*k+origin[1], w=size*.8*mark.text.textContent.length;
+    const box=[sx-w/2-3,sy-size*.75,sx+w/2+3,sy+size*.75];
+    // 같은 번호는 화면에서 160px 넘게 떨어져 있을 때만 다시 보여 준다(처음 화면이 복잡하지 않게).
+    const free=!shown.some(o=>box[0]<o[2] && o[0]<box[2] && box[1]<o[3] && o[1]<box[3])
+      && !placed.some(o=>o.ref===mark.ref && Math.hypot(o.sx-sx,o.sy-sy)<160);
+    mark.text.style.display=free?'':'none';
+    if(free){shown.push(box);placed.push({ref:mark.ref,sx,sy});}
+  }
+}
 for(const {ref,name,path} of typeof expressways==='object'?expressways:[])
   element(expresswayLayer,'path',{d:path,class:'expressway','data-ref':ref,'data-name':name});
 // 톨게이트(나들목 IC): '고속도로' 버튼을 켰을 때만 점과 이름으로 보여 준다.
@@ -1446,6 +1484,7 @@ function draw(){
   for(const text of cityLabels){text.style.fontSize=(Math.max(10,Math.min(13,10.5+1.5*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.2/k)+'px'}
   for(const text of neighbourLabels){text.style.fontSize=(Math.max(10,Math.min(15,11+2*Math.log2(z)))/k)+'px';text.style.strokeWidth=(2.4/k)+'px'}
   drawTolls(k);
+  drawRoadNumbers(k);
   $('zoom-range').value=z;
   $('zoom-range').setAttribute('aria-valuetext',Number(z.toFixed(2))+'배');
   if(annotationView){

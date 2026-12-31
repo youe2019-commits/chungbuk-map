@@ -682,3 +682,12 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 /* 활성화되지 않은 경기 시 경계는 다른 시·도 경계처럼 가는 선, 활성화된 6개 시끼리의 경계만 충북 시·군 선과 같게 */
 .neighbour-cities path { stroke:#34423a; stroke-width:.75px; stroke-opacity:.55; }
 .neighbour-cities path.active-city { stroke:#2f3b35; stroke-width:1.2px; stroke-opacity:.82; }
+/* '국도' 버튼: 켜면 주요 국도(3·17·34·38호선)가 갈색 길과 번호로 보임 */
+.map-mode:not(.school-filter) .national-toggle { width:48px; }
+#map:not(.national-on) #national-layer { display:none; }
+.national-road { fill:none; stroke:#a8743f; stroke-width:2px; stroke-opacity:.85; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.road-number { font-weight:700; fill:#8a5a2b; paint-order:stroke; stroke:#fbf8f1; stroke-linejoin:round; letter-spacing:-.3px; }
+.national-toggle input:checked + span { background:#a8743f; color:#fff; }
+@media(max-width:720px){
+ .map-mode:not(.school-filter) .national-toggle { grid-column:1 / -1; justify-self:end; width:66px; height:34px; margin:2px 0 0; }
+}
