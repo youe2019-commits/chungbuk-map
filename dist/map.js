@@ -23,7 +23,7 @@ element(waterLayer,'path',{class:'water-line',d:waterData.rivers,'vector-effect'
 
 // 인구밀도 지도: 읍·면·동별 주민등록 인구 ÷ 경계 데이터로 계산한 면적(㎢)
 const densityLayer=document.createElementNS(ns,'g');
-const densitySteps=[[5000,'#4a8090','5,000 이상'],[1000,'#6fa69f','1,000~5,000'],[300,'#9cc5ae','300~1,000'],[100,'#c6dcbc','100~300'],[30,'#e4ebcf','30~100'],[0,'#f6f2e4','30 미만']];
+const densitySteps=[[10000,'#2c5b69','10,000 이상'],[5000,'#4a8090','5,000~10,000'],[1000,'#6fa69f','1,000~5,000'],[300,'#9cc5ae','300~1,000'],[100,'#c6dcbc','100~300'],[30,'#e4ebcf','30~100'],[0,'#f6f2e4','30 미만']];
 const densityColor=density=>densitySteps.find(([min])=>density>=min)[1];
 function pathArea(d){
   let total=0;
