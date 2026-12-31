@@ -308,12 +308,15 @@ for(const [region,parts] of Object.entries(guData)){
   }
   guGroups.set(region,group);guPaths.set(region,paths);
 }
-// 평택 시내: 시내를 누르면 그 안의 동 경계와 이름을 보여 준다(동은 누르지 않고 보기만 한다).
-const dongSplit={'평택시':'시내(동 지역)'};
+// 평택 시내·용인 3개 구·화성 동탄구: 누르면 그 안의 동(처인구는 읍·면도) 경계와 이름을 보여 준다.
+// 오산은 시 전체가 한 조각이라 오산을 고르면 바로 보여 준다. 동은 누르지 않고 보기만 한다.
+const dongSplit={'평택시':['시내(동 지역)'],'용인시':['처인구','기흥구','수지구'],'화성시':['동탄구'],'오산시':['오산시']};
 const dongLines=new Map();
-for(const [region,piece] of Object.entries(dongSplit)){
+for(const [region,piece] of Object.entries(dongSplit).flatMap(([region,pieces])=>pieces.map(piece=>[region,piece]))){
   const group=guGroups.get(region);
-  const rows=(typeof nearbyPopulation==='object'?nearbyPopulation:[]).filter(r=>r.region===region && !r.gu && /동$/.test(r.name));
+  const single=guPaths.get(region)?.size===1;
+  const rows=(typeof nearbyPopulation==='object'?nearbyPopulation:[]).filter(r=>r.region===region
+    && (single || r.gu===piece || (/동 지역/.test(piece) && !r.gu && /동$/.test(r.name))));
   if(!group || !rows.length) continue;
   const pieceLabel=[...group.querySelectorAll('.gu-label')].find(text=>text.textContent===piece);
   const lines=element(group,'g',{class:'dong-lines','pointer-events':'none',hidden:''});
@@ -323,7 +326,7 @@ for(const [region,piece] of Object.entries(dongSplit)){
     const text=element(lines,'text',{x,y,class:'gu-label dong-name','text-anchor':'middle','dominant-baseline':'central'});
     text.textContent=name;guLabels.push(text);
   }
-  dongLines.set(region,{lines,pieceLabel});
+  dongLines.set(region+'|'+piece,{lines,pieceLabel,region,piece,single});
 }
 // 인구밀도 지도에서는 읍·면 조각이 떠오를 때 그 안의 색도 함께 떠오르도록, 효과 동안만 조각 모양으로 자른 색을 복사해 둔다.
 const guLift=document.createElementNS(ns,'g');guLift.id='gu-lift';guLayer.prepend(guLift);
@@ -370,8 +373,8 @@ function syncGu(){
   }
   for(const [name,label] of labels) label.classList.toggle('muted',on && name===shown);
   for(const [name,label] of areaNameLabels) label.classList.toggle('muted',on && name===shown);
-  for(const [region,{lines,pieceLabel}] of dongLines){
-    const split=on && region===shown && selectedGu===dongSplit[region];
+  for(const [,{lines,pieceLabel,region,piece,single}] of dongLines){
+    const split=on && region===shown && (single || selectedGu===piece);
     lines.toggleAttribute('hidden',!split);
     if(pieceLabel) pieceLabel.style.visibility=split?'hidden':'';
   }
@@ -393,9 +396,9 @@ function toggleGu(name){
     updateFilters();
     return;
   }
-  // 평택 시내: 한 번 누르면 시내로 확대해 동 경계를 보여 주고, 한 번 더 누르면 소개 카드.
-  // 청주 구처럼 기록을 한 칸 쌓아, 뒤로가기를 누르면 평택 전체로 돌아간다.
-  if(dongSplit[selected]===name && dongLines.has(selected)){
+  // 평택 시내·용인 구·동탄구: 한 번 누르면 그곳으로 확대해 동 경계를 보여 주고, 한 번 더 누르면 소개 카드.
+  // 청주 구처럼 기록을 한 칸 쌓아, 뒤로가기를 누르면 시 전체로 돌아간다.
+  if(dongLines.has(selected+'|'+name)){
     if(selectedGu===name){ showArea(selected,name); return; }
     const first=!history.state?.guEntry;
     if(first) history.replaceState(entryState(),'');
@@ -407,7 +410,7 @@ function toggleGu(name){
     // 동 이름이 들어가도록 지역을 고를 때(최대 8배)보다 더(직접 확대 한도까지) 확대한다.
     z=Math.min(zMax,Math.max(1,Math.min(W/(box[1][0]-box[0][0]),H/(box[1][1]-box[0][1]))*.78));
     if(first) history.pushState({...entryState(),guEntry:true},'');
-    $('announce').textContent=selected+' 시내 동 보기. 한 번 더 누르면 시내 소개';
+    $('announce').textContent=selected+' '+name+' 동 보기. 한 번 더 누르면 소개';
     updateFilters();
     return;
   }
@@ -1519,7 +1522,7 @@ function draw(){
   // 가로 휴대폰은 지도가 낮게 보여 읍·면 이름끼리 겹치기 쉬우므로 조금 작게 둔다.
   const guSize=Math.min(compact.matches && vh<425 ? 14 : 17,12+2*Math.log2(z));
   for(const text of guLabels){text.style.fontSize=(guSize*(text.classList.contains('dong-name')?.8:1)/k)+'px';text.style.strokeWidth=(2.6/k)+'px'}
-  // 평택 시내 동 이름: 겹치면 작은 동 이름을 숨긴다.
+  // 동 이름(평택 시내·용인 구·동탄구·오산): 겹치면 작은 동 이름을 숨긴다.
   for(const [,{lines}] of dongLines){
     if(lines.hasAttribute('hidden')) continue;
     const placed=[];
