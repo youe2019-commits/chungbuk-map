@@ -339,13 +339,22 @@ for(const [region,piece] of Object.entries(dongSplit).flatMap(([region,pieces])=
   if(!group || !rows.length) continue;
   const pieceLabel=[...group.querySelectorAll('.gu-label')].find(text=>text.textContent===piece);
   const lines=element(group,'g',{class:'dong-lines','pointer-events':'none',hidden:''});
-  for(const {path} of rows) element(lines,'path',{d:path});
+  // 동이 나타날 때 구·읍·면처럼 하나씩 떠올랐다가 제자리로 오도록, 조각 가운데에서 바깥쪽 방향을 정해 둔다.
+  const mid=rows.reduce((sum,{label:[x,y]})=>[sum[0]+x/rows.length,sum[1]+y/rows.length],[0,0]);
+  const regionFills=dongDensityByRegion.get(region)||[];
+  const parts=rows.map(({path,label:[x,y]})=>{
+    const node=element(lines,'path',{d:path});
+    const length=Math.hypot(x-mid[0],y-mid[1])||1;
+    node.style.setProperty('--gu-dx',((x-mid[0])/length*2.5).toFixed(2)+'px');
+    node.style.setProperty('--gu-dy',((y-mid[1])/length*2.5).toFixed(2)+'px');
+    return {node,fill:regionFills.find(fill=>fill.getAttribute('d')===path)};
+  });
   // 큰 동부터 이름 자리를 잡아, 겹치는 작은 동 이름은 더 확대했을 때 보이게 한다(draw()).
   for(const {name,label:[x,y]} of [...rows].sort((a,b)=>pathArea(b.path)-pathArea(a.path))){
     const text=element(lines,'text',{x,y,class:'gu-label dong-name','text-anchor':'middle','dominant-baseline':'central'});
     text.textContent=name;guLabels.push(text);
   }
-  dongLines.set(region+'|'+piece,{lines,pieceLabel,region,piece,single});
+  dongLines.set(region+'|'+piece,{lines,pieceLabel,region,piece,single,parts});
 }
 // 인구밀도 지도에서는 읍·면 조각이 떠오를 때 그 안의 색도 함께 떠오르도록, 효과 동안만 조각 모양으로 자른 색을 복사해 둔다.
 const guLift=document.createElementNS(ns,'g');guLift.id='gu-lift';guLayer.prepend(guLift);
@@ -354,7 +363,9 @@ function liftDensity(region){
   guLift.replaceChildren();
   if(mapMode!=='density' || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const fills=[regionDensity.get(region),...(dongDensityByRegion.get(region)||[])].filter(Boolean);
-  for(const [,part] of guPaths.get(region)||[]){
+  const split=splitPiece(region);
+  for(const [name,part] of guPaths.get(region)||[]){
+    if(name===split) continue;
     const id='gu-lift-clip-'+(++liftCount);
     element(element(guLift,'clipPath',{id}),'path',{d:part.getAttribute('d'),'clip-rule':'evenodd'});
     const piece=element(guLift,'g',{class:'gu-lift-piece','clip-path':`url(#${id})`});
@@ -364,6 +375,28 @@ function liftDensity(region){
   }
 }
 let selectedGu='';
+// 지금 동으로 나뉘어 보이는 조각(평택 시내·오산·용인 구·동탄구). 이 조각은 통째로 떠오르지 않고 동이 하나씩 떠오른다.
+function splitPiece(region){
+  for(const {region:r,piece,single} of dongLines.values()) if(r===region && (single || selectedGu===piece)) return piece;
+  return '';
+}
+function floatDongs(entry){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const {lines,parts}=entry;
+  lines.classList.remove('intro');
+  void lines.getBoundingClientRect();
+  lines.classList.add('intro');
+  entry.lifts?.forEach(lift=>lift.remove());
+  entry.lifts=mapMode!=='density'?[]:parts.filter(part=>part.fill).map(({node,fill})=>{
+    const piece=element(guLift,'g',{class:'gu-lift-piece'});
+    piece.style.setProperty('--gu-dx',node.style.getPropertyValue('--gu-dx'));
+    piece.style.setProperty('--gu-dy',node.style.getPropertyValue('--gu-dy'));
+    const copy=fill.cloneNode();copy.classList.remove('density-faded');piece.append(copy);
+    return piece;
+  });
+  clearTimeout(entry.timer);
+  entry.timer=setTimeout(()=>{lines.classList.remove('intro');entry.lifts.forEach(lift=>lift.remove());entry.lifts=[]},2400);
+}
 function syncGu(){
   // 충북 시·군은 학교 필터를 켰을 때, 청주·세종·화성은 고르면 바로 행정구역을 보여 준다.
   const on=!favoritesOnly && guGroups.has(selected) && (isMinistryArea(selected) || selected==='청주시' || typeInputs.some(input=>input.checked));
@@ -388,13 +421,16 @@ function syncGu(){
       path.classList.toggle('active',region===shown && name===selectedGu);
       path.setAttribute('aria-pressed',String(region===shown && name===selectedGu));
       path.setAttribute('tabindex',on && region===shown?0:-1);
+      path.classList.toggle('no-float',region===shown && name===splitPiece(region));
     }
   }
   for(const [name,label] of labels) label.classList.toggle('muted',on && name===shown);
   for(const [name,label] of areaNameLabels) label.classList.toggle('muted',on && name===shown);
   for(const [,{lines,pieceLabel,region,piece,single}] of dongLines){
     const split=on && region===shown && (single || selectedGu===piece);
+    const appearing=split && lines.hasAttribute('hidden');
     lines.toggleAttribute('hidden',!split);
+    if(appearing) floatDongs(dongLines.get(region+'|'+piece));
     if(pieceLabel) pieceLabel.style.visibility=split?'hidden':'';
   }
 }

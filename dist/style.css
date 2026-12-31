@@ -709,3 +709,9 @@ header[hidden] { display:none; }
 /* 평택 읍·면 이름: 처음에는 숨기고, 누르면 잠깐 보임(flashLabel) */
 .gu-label.quiet-gu { opacity:0; transition:opacity .4s ease; }
 .gu-label.quiet-gu.flash { opacity:1; }
+/* 동으로 나뉠 때(평택 시내·오산·용인 구·동탄구) 구·읍·면처럼 동이 하나씩 떠올랐다가 제자리로. 나뉘는 조각 자체는 통째로 떠오르지 않음 */
+.dong-lines path { transform-box:fill-box; transform-origin:center; }
+.dong-lines.intro path { animation:gu-part 2.2s cubic-bezier(.35,0,.25,1) both; }
+#map.density-mode .dong-lines.intro path { animation-name:gu-part-plain; }
+#gu-layer.intro .gu.no-float { animation:none; }
+@media (prefers-reduced-motion:reduce){ .dong-lines.intro path { animation:none; } }
