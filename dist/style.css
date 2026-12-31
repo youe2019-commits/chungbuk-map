@@ -691,3 +691,8 @@ dialog, .nation-actions { word-break:keep-all; overflow-wrap:break-word; }
 @media(max-width:720px){
  .map-mode:not(.school-filter) .national-toggle { grid-column:1 / -1; justify-self:end; width:66px; height:34px; margin:2px 0 0; }
 }
+/* 시·군을 고르면 다른 지역의 인구밀도 색을 지움: 충북은 연한 바탕색, 세종·경기는 원래 회색 */
+[data-density-region] { transition:fill .35s ease, opacity .35s ease; }
+#basemap [data-density-region].density-faded { fill:#eef0e8; }
+#basemap .dong-density.density-faded { stroke:none; }
+.nearby-density [data-density-region].density-faded { opacity:0; }

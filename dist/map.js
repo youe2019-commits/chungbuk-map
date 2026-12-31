@@ -78,7 +78,7 @@ regions.forEach(({name,path,label},i)=>{
   const people=(regionStatistics[name]?.male||0)+(regionStatistics[name]?.female||0);
   const density=people/pathArea(path);
   // 시·군 색을 바탕에 깔아 읍·면·동 경계 사이의 작은 틈을 메운다.
-  regionDensity.set(name,element(densityLayer,'path',{d:path,fill:densityColor(density),'fill-rule':'evenodd'}));
+  regionDensity.set(name,element(densityLayer,'path',{d:path,fill:densityColor(density),'fill-rule':'evenodd','data-density-region':name}));
   const region=element($('districts'),'path',{d:path,class:'district','fill-rule':'evenodd','data-region':name,
     role:'button',tabindex:0,'aria-label':name,'aria-pressed':'false'});
   paths.set(name,region);
@@ -92,7 +92,7 @@ regions.forEach(({name,path,label},i)=>{
 // 읍·면·동별 인구밀도 (데이터 파일이 없으면 시·군 단위 색만 보인다)
 const dongDensity=element(densityLayer,'g',{});
 for(const {region,people,path} of (typeof dongPopulation==='object'?dongPopulation:[])){
-  const node=element(dongDensity,'path',{d:path,fill:densityColor(people/pathArea(path)),class:'dong-density','fill-rule':'evenodd'});
+  const node=element(dongDensity,'path',{d:path,fill:densityColor(people/pathArea(path)),class:'dong-density','fill-rule':'evenodd','data-density-region':region});
   if(!dongDensityByRegion.has(region)) dongDensityByRegion.set(region,[]);
   dongDensityByRegion.get(region).push(node);
 }
@@ -146,8 +146,8 @@ for(const region of new Set(nearbyRows.map(row=>row.region))){
   if(!rows.length)continue;
   // 읍·면·동 경계 사이의 작은 틈은 지역 전체 색으로 메운다.
   const area=rows.reduce((sum,row)=>sum+pathArea(row.path),0), people=rows.reduce((sum,row)=>sum+row.people,0);
-  element(nearbyDensity,'path',{d:rows.map(row=>row.path).join(''),fill:densityColor(people/area),'fill-rule':'nonzero'});
-  dongDensityByRegion.set(region,rows.map(row=>element(nearbyDensity,'path',{d:row.path,fill:densityColor(row.people/pathArea(row.path)),class:'dong-density','fill-rule':'evenodd'})));
+  element(nearbyDensity,'path',{d:rows.map(row=>row.path).join(''),fill:densityColor(people/area),'fill-rule':'nonzero','data-density-region':region});
+  dongDensityByRegion.set(region,rows.map(row=>element(nearbyDensity,'path',{d:row.path,fill:densityColor(row.people/pathArea(row.path)),class:'dong-density','fill-rule':'evenodd','data-density-region':region})));
 }
 const areaOutlines=new Map();
 for(const name of ministryAreaNames) if(ministryAreaPaths[name])
@@ -1539,6 +1539,9 @@ function renderSelection(name,view){
     }
   }
   selected=name;
+  // 시·군을 고르면 그곳의 인구밀도 색만 남기고 다른 지역 색은 지운다(고른 곳이 잘 보이게).
+  for(const fill of document.querySelectorAll('[data-density-region]'))
+    fill.classList.toggle('density-faded',!!name && !areaParts(name).includes(fill.dataset.densityRegion));
   $('office-markers').classList.toggle('cheongju-cards',name==='청주시');
   setNational(false);
   $('region-info').hidden=!name || isMinistryArea(name);
