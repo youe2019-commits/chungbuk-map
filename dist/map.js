@@ -363,6 +363,8 @@ function liftDensity(region){
   guLift.replaceChildren();
   if(mapMode!=='density' || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const fills=[regionDensity.get(region),...(dongDensityByRegion.get(region)||[])].filter(Boolean);
+  // 평택은 동만 떠오르고 읍·면은 떠오르지 않는다(동은 floatDongs()가 따로 띄움).
+  if(autoPiece[region]) return;
   const split=splitPiece(region);
   for(const [name,part] of guPaths.get(region)||[]){
     if(name===split) continue;
@@ -421,7 +423,7 @@ function syncGu(){
       path.classList.toggle('active',region===shown && name===selectedGu);
       path.setAttribute('aria-pressed',String(region===shown && name===selectedGu));
       path.setAttribute('tabindex',on && region===shown?0:-1);
-      path.classList.toggle('no-float',region===shown && name===splitPiece(region));
+      path.classList.toggle('no-float',region===shown && (Boolean(autoPiece[region]) || name===splitPiece(region)));
     }
   }
   for(const [name,label] of labels) label.classList.toggle('muted',on && name===shown);
